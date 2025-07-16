@@ -11,14 +11,12 @@ use ruggine_models::{ChatMessage, MessageType};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{RwLock, mpsc, Mutex};
+use crate::database::{init_db, registra_utente, login_utente};
 
-// Struttura globale utenti -> sender
-// Da inizializzare in main/run e passare alle connessioni
 pub type Tx = mpsc::UnboundedSender<Message>;
 pub type Users = Arc<RwLock<HashMap<String, Tx>>>;
 
 pub async fn run(addr: &str) {
-    // Inizializza la mappa globale utenti->sender
     let users: Users = Arc::new(RwLock::new(HashMap::new()));
     let listener = match TcpListener::bind(&addr).await {
         Ok(l) => l,
@@ -37,14 +35,15 @@ pub async fn run(addr: &str) {
             }
             Err(e) => {
                 log::error!("Errore nell'accettare una connessione: {}", e);
-                // Il server continua a funzionare
             }
         }
     }
 }
 
-// Modifica la firma per accettare la mappa utenti
 async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, users: Users) {
+    let conn = init_db("database.db").expect("Impossibile aprire il DB");
+    let db = Arc::new(Mutex::new(conn));
+
     let ws_stream = match accept_async(stream).await {
         Ok(ws) => ws,
         Err(e) => {
@@ -56,12 +55,9 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
 
     let (write, mut read) = ws_stream.split();
     let write = Arc::new(Mutex::new(write));
-    // Crea un canale per invio messaggi a questo client
     let (tx, mut rx) = mpsc::unbounded_channel::<Message>();
-    // Username da associare dopo login
     let mut username: Option<String> = None;
 
-    // --- Aspetta il primo messaggio: deve essere Register o Login ---
     let first_msg = match read.next().await {
         Some(Ok(Message::Text(txt))) => txt,
         _ => {
@@ -69,6 +65,7 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
             return;
         }
     };
+
     let chat_msg = match serde_json::from_str::<ChatMessage>(&first_msg) {
         Ok(msg) => msg,
         Err(e) => {
@@ -76,27 +73,106 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
             return;
         }
     };
+
     match &chat_msg.content {
-        MessageType::Register { username: u, .. } | MessageType::Login { username: u, .. } => {
-            users.write().await.insert(u.clone(), tx.clone());
-            username = Some(u.clone());
-            // Rispondi al client (opzionale)
-            if let Some(response) = crate::users::handle_user_message(&chat_msg, addr).await {
-                let json = serde_json::to_string(&response).unwrap();
-                let mut w = write.lock().await;
-                if let Err(e) = w.send(Message::Text(json)).await {
-                    info!("Errore nell'inviare risposta a {}: {}", addr, e);
+        MessageType::Register { username: u, password: p } => {
+            let db_guard = db.lock().await;
+            match registra_utente(&db_guard, u, p) {
+                Ok(_) => {
+                    users.write().await.insert(u.clone(), tx.clone());
+                    username = Some(u.clone());
+                    info!("Registrazione riuscita per {}", u);
+                    let response = ChatMessage {
+                        from: "server".to_string(),
+                        content: MessageType::Text {
+                            to: u.clone(),
+                            text: "Registrazione riuscita".to_string(),
+                        },
+                    };
+                    let json = serde_json::to_string(&response).unwrap();
+                    let mut w = write.lock().await;
+                    let _ = w.send(Message::Text(json)).await;
+                }
+                Err(e) => {
+                    info!("Errore registrazione {}: {}", u, e);
+                    let response = ChatMessage {
+                        from: "server".to_string(),
+                        content: MessageType::Text {
+                            to: u.clone(),
+                            text: "Errore: utente già registrato?".to_string(),
+                        },
+                    };
+                    let json = serde_json::to_string(&response).unwrap();
+                    let mut w = write.lock().await;
+                    let _ = w.send(Message::Text(json)).await;
+                    return;
+                }
+            }
+        }
+        MessageType::Login { username: u, password: p } => {
+            let db_guard = db.lock().await;
+            match login_utente(&db_guard, u, p) {
+                Ok(true) => {
+                    users.write().await.insert(u.clone(), tx.clone());
+                    username = Some(u.clone());
+                    info!("Login riuscito per {}", u);
+                    let response = ChatMessage {
+                        from: "server".to_string(),
+                        content: MessageType::Text {
+                            to: u.clone(),
+                            text: "Login riuscito".to_string(),
+                        },
+                    };
+                    let json = serde_json::to_string(&response).unwrap();
+                    let mut w = write.lock().await;
+                    let _ = w.send(Message::Text(json)).await;
+                }
+                Ok(false) => {
+                    info!("Login fallito per {}", u);
+                    let response = ChatMessage {
+                        from: "server".to_string(),
+                        content: MessageType::Text {
+                            to: u.clone(),
+                            text: "Credenziali errate".to_string(),
+                        },
+                    };
+                    let json = serde_json::to_string(&response).unwrap();
+                    let mut w = write.lock().await;
+                    let _ = w.send(Message::Text(json)).await;
+                    return;
+                }
+                Err(e) => {
+                    info!("Errore login {}: {}", u, e);
+                    let response = ChatMessage {
+                        from: "server".to_string(),
+                        content: MessageType::Text {
+                            to: u.clone(),
+                            text: "Errore interno login".to_string(),
+                        },
+                    };
+                    let json = serde_json::to_string(&response).unwrap();
+                    let mut w = write.lock().await;
+                    let _ = w.send(Message::Text(json)).await;
+                    return;
                 }
             }
         }
         _ => {
             info!("Primo messaggio non è Register/Login da {}", addr);
-            // Puoi anche inviare un messaggio di errore qui
+            let response = ChatMessage {
+                from: "server".to_string(),
+                content: MessageType::Text {
+                    to: "unknown".to_string(),
+                    text: "Errore: il primo messaggio deve essere Register o Login".to_string(),
+                },
+            };
+            let json = serde_json::to_string(&response).unwrap();
+            let mut w = write.lock().await;
+            let _ = w.send(Message::Text(json)).await;
             return;
         }
     }
 
-    // --- Avvia la task di invio solo dopo autenticazione ---
     let write_clone = write.clone();
     tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
@@ -108,51 +184,51 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
         }
     });
 
-    // --- Ora ricevi i messaggi "normali" ---
     while let Some(msg) = read.next().await {
         match msg {
-            Ok(msg) => {
-                info!("Ricevuto da {}: {:?}", addr, msg);
-                if let Message::Text(txt) = &msg {
-                    match serde_json::from_str::<ChatMessage>(txt) {
-                        Ok(chat_msg) => {
-                            info!("Messaggio deserializzato da {}: {:?}", addr, chat_msg);
-                            match &chat_msg.content {
-                                MessageType::Register { .. } | MessageType::Login { .. } => {
-                                    // Ignora: già autenticato
-                                }
-                                MessageType::Invite { .. } => {
-                                    if let Some(response) = crate::groups::handle_group_message(&chat_msg, addr).await {
-                                        let json = serde_json::to_string(&response).unwrap();
-                                        let mut w = write.lock().await;
-                                        if let Err(e) = w.send(Message::Text(json)).await {
-                                            info!("Errore nell'inviare risposta a {}: {}", addr, e);
-                                        }
-                                    }
-                                }
-                                MessageType::Text { .. } => {
-                                    if let Some(response) = crate::messages::handle_chat_message(&chat_msg, addr).await {
-                                        let json = serde_json::to_string(&response).unwrap();
-                                        let mut w = write.lock().await;
-                                        if let Err(e) = w.send(Message::Text(json)).await {
-                                            info!("Errore nell'inviare risposta a {}: {}", addr, e);
-                                        }
-                                    }
+            Ok(Message::Text(txt)) => {
+                match serde_json::from_str::<ChatMessage>(&txt) {
+                    Ok(chat_msg) => {
+                        info!("Messaggio deserializzato da {}: {:?}", addr, chat_msg);
+                        match &chat_msg.content {
+                            MessageType::Invite { .. } => {
+                                if let Some(response) = crate::groups::handle_group_message(&chat_msg, addr).await {
+                                    let json = serde_json::to_string(&response).unwrap();
+                                    let mut w = write.lock().await;
+                                    let _ = w.send(Message::Text(json)).await;
                                 }
                             }
+                            MessageType::CreateGroup { .. } => {
+                                let db_clone = db.clone();
+                                if let Some(response) = crate::groups::handle_create_group(&chat_msg, addr, db_clone).await {
+                                    let json = serde_json::to_string(&response).unwrap();
+                                    let mut w = write.lock().await;
+                                    let _ = w.send(Message::Text(json)).await;
+                                }
+                            }
+                            MessageType::Text { .. } => {
+                                if let Some(response) = crate::messages::handle_chat_message(&chat_msg, addr).await {
+                                    let json = serde_json::to_string(&response).unwrap();
+                                    let mut w = write.lock().await;
+                                    let _ = w.send(Message::Text(json)).await;
+                                }
+                            }
+                            _ => {}
                         }
-                        Err(e) => {
-                            info!("Errore deserializzazione JSON da {}: {}", addr, e);
-                        }
+                    }
+                    Err(e) => {
+                        info!("Errore deserializzazione JSON da {}: {}", addr, e);
                     }
                 }
             }
+            Ok(_) => {}
             Err(e) => {
                 info!("Errore ricezione da {}: {}", addr, e);
                 break;
             }
         }
     }
+
     info!("Connessione chiusa: {}", addr);
     if let Some(u) = username {
         users.write().await.remove(&u);

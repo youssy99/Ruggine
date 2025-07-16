@@ -4,9 +4,10 @@ use serde::{Serialize, Deserialize};
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum MessageType {
-    Register { username: String },
-    Login { username: String },
+    Register { username: String, password: String },
+    Login { username: String, password: String },
     Text { to: String, text: String },
+    CreateGroup { group_name: String },
     Invite { user: String, group: String },
     // Aggiungi altri tipi secondo necessità
 }

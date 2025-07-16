@@ -10,6 +10,7 @@ mod users;    // Gestione utenti (registrazione, login, lista utenti)
 mod groups;   // Gestione gruppi (creazione, inviti, membri)
 mod messages; // Gestione messaggi (invio, ricezione, broadcast)
 mod server;   // Gestione connessioni WebSocket e dispatch
+mod database; // Gestione database (SQLite)
 
 #[tokio::main]
 async fn main() {
