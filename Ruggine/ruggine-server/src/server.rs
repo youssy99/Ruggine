@@ -6,18 +6,26 @@ use tokio_tungstenite::tungstenite::protocol::Message;
 use log::info;
 use std::net::SocketAddr;
 use std::process;
-use futures_util::{StreamExt, SinkExt};
-use ruggine_models::{ChatMessage, MessageType};
+use futures_util::{StreamExt, SinkExt};  // per split e ciclo di lettura WebSocket
+use ruggine_models::MessageType;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{RwLock, mpsc, Mutex};
+use sqlx::SqlitePool;
+use crate::messages::{validate_incoming_message, validate_get_messages_request};
+
+#[derive(Debug, Clone)]
+pub struct UserInfo {
+    pub id_utente: i64,
+    pub username: String,
+}
 
 // Struttura globale utenti -> sender
 // Da inizializzare in main/run e passare alle connessioni
 pub type Tx = mpsc::UnboundedSender<Message>;
-pub type Users = Arc<RwLock<HashMap<String, Tx>>>;
+pub type Users = Arc<RwLock<HashMap<i64, (UserInfo, Tx)>>>;
 
-pub async fn run(addr: &str) {
+pub async fn run(addr: &str, db: SqlitePool) {
     // Inizializza la mappa globale utenti->sender
     let users: Users = Arc::new(RwLock::new(HashMap::new()));
     let listener = match TcpListener::bind(&addr).await {
@@ -33,7 +41,8 @@ pub async fn run(addr: &str) {
         match listener.accept().await {
             Ok((stream, socket_addr)) => {
                 let users = users.clone();
-                tokio::spawn(handle_connection(stream, socket_addr, users));
+                let db = db.clone();
+                tokio::spawn(handle_connection(stream, socket_addr, users, db));
             }
             Err(e) => {
                 log::error!("Errore nell'accettare una connessione: {}", e);
@@ -43,8 +52,13 @@ pub async fn run(addr: &str) {
     }
 }
 
-// Modifica la firma per accettare la mappa utenti
-async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, users: Users) {
+async fn send_error(write: Arc<Mutex<impl SinkExt<Message> + Unpin>>, error_msg: &str) {
+    let error_json = serde_json::json!({"type": "Error", "error": error_msg}).to_string();
+    let mut w = write.lock().await;
+    let _ = w.send(Message::Text(error_json)).await;
+}
+
+async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, users: Users, db: SqlitePool) {
     let ws_stream = match accept_async(stream).await {
         Ok(ws) => ws,
         Err(e) => {
@@ -59,7 +73,9 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
     // Crea un canale per invio messaggi a questo client
     let (tx, mut rx) = mpsc::unbounded_channel::<Message>();
     // Username da associare dopo login
-    let mut username: Option<String> = None;
+    let id_utente: i64;
+
+    
 
     // --- Aspetta il primo messaggio: deve essere Register o Login ---
     let first_msg = match read.next().await {
@@ -69,32 +85,45 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
             return;
         }
     };
-    let chat_msg = match serde_json::from_str::<ChatMessage>(&first_msg) {
+    let msg_type = match serde_json::from_str::<MessageType>(&first_msg) {
         Ok(msg) => msg,
         Err(e) => {
             info!("Errore deserializzazione primo messaggio da {}: {}", addr, e);
+            send_error(write.clone(), &format!("Errore deserializzazione JSON: {}", e)).await;
             return;
         }
     };
-    match &chat_msg.content {
-        MessageType::Register { username: u, .. } | MessageType::Login { username: u, .. } => {
-            users.write().await.insert(u.clone(), tx.clone());
-            username = Some(u.clone());
+    match &msg_type {
+        MessageType::Login { id,username } => {
+            users.write().await.insert(*id, (UserInfo { id_utente: *id, username: username.clone() }, tx.clone()));
+            id_utente = *id;
+            /*
+            // Quando inserisci un utente dopo login/registrazione:
+            // users.write().await.insert(id_utente, (UserInfo { id_utente, username: username.clone() }, tx.clone()));
+            // Quando rimuovi:
+            // users.write().await.remove(&id_utente);
+            // Quando cerchi:
+            // users.read().await.get(&id_utente)
+            id_utente = ... (da login/registrazione)
             // Rispondi al client (opzionale)
-            if let Some(response) = crate::users::handle_user_message(&chat_msg, addr).await {
+            if let Some(response) = crate::users::handle_user_message(&msg_type, addr).await {
                 let json = serde_json::to_string(&response).unwrap();
                 let mut w = write.lock().await;
                 if let Err(e) = w.send(Message::Text(json)).await {
                     info!("Errore nell'inviare risposta a {}: {}", addr, e);
                 }
             }
+            */
         }
         _ => {
             info!("Primo messaggio non è Register/Login da {}", addr);
             // Puoi anche inviare un messaggio di errore qui
+            send_error(write.clone(), "Primo messaggio non è Register/Login").await;
             return;
         }
     }
+    
+    
 
     // --- Avvia la task di invio solo dopo autenticazione ---
     let write_clone = write.clone();
@@ -114,35 +143,55 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
             Ok(msg) => {
                 info!("Ricevuto da {}: {:?}", addr, msg);
                 if let Message::Text(txt) = &msg {
-                    match serde_json::from_str::<ChatMessage>(txt) {
-                        Ok(chat_msg) => {
-                            info!("Messaggio deserializzato da {}: {:?}", addr, chat_msg);
-                            match &chat_msg.content {
-                                MessageType::Register { .. } | MessageType::Login { .. } => {
-                                    // Ignora: già autenticato
-                                }
-                                MessageType::Invite { .. } => {
-                                    if let Some(response) = crate::groups::handle_group_message(&chat_msg, addr).await {
-                                        let json = serde_json::to_string(&response).unwrap();
-                                        let mut w = write.lock().await;
-                                        if let Err(e) = w.send(Message::Text(json)).await {
-                                            info!("Errore nell'inviare risposta a {}: {}", addr, e);
-                                        }
-                                    }
-                                }
-                                MessageType::Text { .. } => {
-                                    if let Some(response) = crate::messages::handle_chat_message(&chat_msg, addr).await {
-                                        let json = serde_json::to_string(&response).unwrap();
-                                        let mut w = write.lock().await;
-                                        if let Err(e) = w.send(Message::Text(json)).await {
-                                            info!("Errore nell'inviare risposta a {}: {}", addr, e);
-                                        }
-                                    }
+                    let msg_type = match serde_json::from_str::<MessageType>(txt) {
+                        Ok(msg) => msg,
+                        Err(e) => {
+                            send_error(write.clone(), &format!("Errore deserializzazione JSON: {}", e)).await;
+                            continue;
+                        }
+                    };
+                    match &msg_type {
+                        MessageType::Register { .. } | MessageType::Login { .. } => {
+                            // Ignora: già autenticato
+                        }
+                        MessageType::Invite { .. } => {
+                            /*
+                            if let Some(response) = crate::groups::handle_group_message(&msg_type, addr).await {
+                                let json = serde_json::to_string(&response).unwrap();
+                                let mut w = write.lock().await;
+                                if let Err(e) = w.send(Message::Text(json)).await {
+                                    info!("Errore nell'inviare risposta a {}: {}", addr, e);
                                 }
                             }
+                            */
                         }
-                        Err(e) => {
-                            info!("Errore deserializzazione JSON da {}: {}", addr, e);
+                        MessageType::Text { message } => {
+                            if let Err(err_msg) = validate_incoming_message(message) {
+                                send_error(write.clone(), &err_msg).await;
+                                continue;
+                            }
+                            if let Err(err_msg) = crate::messages::handle_chat_message(message, addr, db.clone(), users.clone(), id_utente).await {
+                                send_error(write.clone(), &err_msg).await;
+                            }
+                        }
+                        MessageType::GetMessages { request } => {
+                            if let Err(err_msg) = validate_get_messages_request(request) {
+                                send_error(write.clone(), &err_msg).await;
+                                continue;
+                            }
+                            match crate::messages::handle_get_messages(request, db.clone(), users.clone(), id_utente).await {
+                                Ok(messages) => {
+                                    let server_response = ruggine_models::ServerResponse::MessageHistory { messages };
+                                    let json = serde_json::to_string(&server_response).unwrap();
+                                    let mut w = write.lock().await;
+                                    if let Err(e) = w.send(Message::Text(json)).await {
+                                        info!("Errore nell'inviare risposta a {}: {}", addr, e);
+                                    }
+                                }
+                                Err(err_msg) => {
+                                    send_error(write.clone(), &err_msg).await;
+                                }
+                            }
                         }
                     }
                 }
@@ -154,8 +203,6 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
         }
     }
     info!("Connessione chiusa: {}", addr);
-    if let Some(u) = username {
-        users.write().await.remove(&u);
-        info!("Utente {} rimosso dalla mappa utenti attivi", u);
-    }
+    users.write().await.remove(&id_utente);
+    info!("Utente {} rimosso dalla mappa utenti attivi", id_utente);
 }

@@ -1,34 +1,29 @@
 use serde::{Serialize, Deserialize};
 
+pub mod message_models;
+pub use message_models::{PersistentMessage, IncomingMessage, OutgoingMessage, GetMessagesRequest};
+
 /// Tipi di messaggi che possono essere scambiati tra client e server
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum MessageType {
     Register { username: String },
-    Login { username: String },
-    Text { to: String, text: String },
+    Login { id: i64, username: String },
+    /// Messaggio di testo: il client invia IncomingMessage, il server lo trasforma in PersistentMessage
+    Text { message: IncomingMessage },
     Invite { user: String, group: String },
+    /// Richiesta di recupero messaggi
+    GetMessages { request: GetMessagesRequest },
     // Aggiungi altri tipi secondo necessità
 }
 
-/// Struttura base di un messaggio di chat
+/// Tipi di risposte del server
 #[derive(Debug, Serialize, Deserialize)]
-pub struct ChatMessage {
-    pub from: String,
-    pub content: MessageType,
+#[serde(tag = "type")]
+pub enum ServerResponse {
+    /// Nuovo messaggio ricevuto (inoltro)
+    NewMessage { message: OutgoingMessage },
+    /// Storico messaggi richiesto
+    MessageHistory { messages: Vec<OutgoingMessage> },
 }
 
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
