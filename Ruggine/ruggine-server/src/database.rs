@@ -67,13 +67,6 @@ pub async fn user_exists(pool: &SqlitePool, user_id: i64) -> Result<bool, sqlx::
     Ok(count > 0)
 }
 
-pub async fn group_exists(pool: &SqlitePool, group_id: i64) -> Result<bool, sqlx::Error> {
-    let mut builder = sqlx::QueryBuilder::new("SELECT COUNT(1) FROM groups WHERE id = ");
-    builder.push_bind(group_id);
-    let query = builder.build();
-    let row = query.fetch_one(pool).await?;
-    let count: i64 = row.try_get(0)?;
-    Ok(count > 0)
 /// Inizializza il database e crea le tabelle se non esistono
 pub async fn init_db(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     // utenti
@@ -127,26 +120,36 @@ pub async fn init_db(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
+pub async fn group_exists(pool: &SqlitePool, group_id: i64) -> Result<bool, sqlx::Error> {
+    let mut builder = sqlx::QueryBuilder::new("SELECT COUNT(1) FROM groups WHERE id = ");
+    builder.push_bind(group_id);
+    let query = builder.build();
+    let row = query.fetch_one(pool).await?;
+    let count: i64 = row.try_get(0)?;
+    Ok(count > 0)
+}
+
 /// Registra un nuovo utente
-pub async fn registra_utente(pool: &SqlitePool, username: &str, password: &str) -> Result<(), sqlx::Error> {
-    sqlx::query("INSERT INTO utenti (username, password) VALUES (?, ?)")
+pub async fn registra_utente(pool: &SqlitePool, username: &str, password: &str) -> Result<i64, sqlx::Error> {
+    let rec = sqlx::query("INSERT INTO utenti (username, password) VALUES (?, ?)")
         .bind(username)
         .bind(password)
         .execute(pool)
         .await?;
-    Ok(())
+    Ok(rec.last_insert_rowid())
 }
 
 /// Verifica login
-pub async fn login_utente(pool: &SqlitePool, username: &str, password: &str) -> Result<bool, sqlx::Error> {
-    let count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM utenti WHERE username = ? AND password = ?",
+pub async fn login_utente(pool: &SqlitePool, username: &str, password: &str) -> Result<Option<i64>, anyhow::Error> {
+    println!("Pool: {:?}", pool);
+    let res: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM utenti WHERE username = ? AND password = ?"
     )
     .bind(username)
     .bind(password)
-    .fetch_one(pool)
+    .fetch_optional(pool)
     .await?;
-    Ok(count == 1)
+    Ok(res)
 }
 
 /// Crea gruppo e associa il creatore, se non esiste già

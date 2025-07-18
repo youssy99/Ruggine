@@ -4,7 +4,7 @@ use url::Url;
 
 use std::io::{self, Write};
 use tokio::io::{AsyncBufReadExt, BufReader};
-use ruggine_models::{ChatMessage, MessageType};
+use ruggine_models::{IncomingMessage, MessageType, GetMessagesRequest, ServerResponse, OutgoingMessage};
 
 pub async fn start_client() {
     let url = Url::parse("ws://127.0.0.1:8080").expect("URL non valido");
@@ -41,19 +41,14 @@ pub async fn start_client() {
     };
 
     let auth_msg = match scelta.as_str() {
-        "r" => ChatMessage {
-            from: username.clone(),
-            content: MessageType::Register {
-                username: username.clone(),
-                password: password.clone(),
-            },
+        "r" => MessageType::Register {
+            username: username.clone(),
+            password: password.clone(),
         },
-        _ => ChatMessage {
-            from: username.clone(),
-            content: MessageType::Login {
-                username: username.clone(),
-                password: password.clone(),
-            },
+        _ => MessageType::Login {
+            id: 0,
+            username: username.clone(),
+            password: password.clone(),
         },
     };
 
@@ -70,8 +65,32 @@ pub async fn start_client() {
     let mut read = Some(read_raw);
 
     if let Some(Ok(Message::Text(resp))) = prima_risposta {
-        println!("📩 Server: {}", resp);
-
+let risposta: Result<ServerResponse, _> = serde_json::from_str(&resp);
+match risposta {
+    Ok(ServerResponse::NewMessage { message }) => {
+        println!("{}", message.content);
+    }
+    Ok(ServerResponse::Error { code, error }) => {
+        println!("{}",error);
+        return;
+    }
+    Ok(ServerResponse::MessageHistory { messages }) => {
+        println!("Storico messaggi:");
+        for msg in messages {
+            println!("{}: {}", msg.sender_name, msg.content);
+        }
+    }
+    _ => {
+        eprintln!("Risposta server non gestita: {}", resp);
+        return;
+    }
+    /*
+    Err(e) => {
+        eprintln!("Errore parsing JSON: {}", e);
+        return;
+    }
+    */
+}
         #[derive(serde::Deserialize)]
         struct InvitiResponse {
             inviti: Vec<String>,
@@ -83,7 +102,7 @@ pub async fn start_client() {
 
                 for gruppo in inviti_resp.inviti {
                     loop {
-                        print!("Vuoi unirti al gruppo '{}'? [s/N]: ", gruppo);
+                        print!("Vuoi unirti al gruppo '{}'\'? [s/N]: ", gruppo);
                         io::stdout().flush().unwrap();
 
                         let mut scelta_invito = String::new();
@@ -91,11 +110,8 @@ pub async fn start_client() {
                         let scelta_invito = scelta_invito.trim().to_lowercase();
 
                         if scelta_invito == "s" {
-                            let join_msg = ChatMessage {
-                                from: username.clone(),
-                                content: MessageType::JoinGroup {
-                                    group_name: gruppo.clone(),
-                                },
+                            let join_msg = MessageType::JoinGroup {
+                                group_name: gruppo.clone(),
                             };
 
                             let join_json = serde_json::to_string(&join_msg).unwrap();
@@ -124,21 +140,50 @@ pub async fn start_client() {
     tokio::spawn(async move {
         while let Some(message) = read_stream.next().await {
             match message {
-                Ok(Message::Text(txt)) => {
-                    println!("\n📩 Messaggio dal server: {}", txt);
-                    print!("> ");
-                    io::stdout().flush().unwrap();
-                }
-                Ok(Message::Close(_)) => {
-                    println!("❌ Connessione chiusa dal server");
-                    break;
-                }
-                Err(e) => {
-                    eprintln!("Errore ricezione messaggio: {}", e);
-                    break;
-                }
-                _ => {}
+    Ok(Message::Text(txt)) => {
+        match serde_json::from_str::<ServerResponse>(&txt) {
+            Ok(ServerResponse::NewMessage { message }) => {
+                // Qui message è di tipo OutgoingMessage
+                let sender = &message.sender_name;
+                println!(
+                    "\n📩 Nuovo messaggio da: {}, con scritto: {}",
+                    sender,
+                    message.content
+                );
             }
+            Ok(ServerResponse::Error { code, error }) => {
+                eprintln!("Errore dal server ({}): {}", code, error);
+            }
+            Ok(ServerResponse::MessageHistory { messages }) => {
+                println!("Storico messaggi ricevuto:");
+                for msg in messages {
+                    let sender = &msg.sender_name;
+                    println!("Da {}: {}", sender, msg.content);
+                }
+            }
+            _ => {
+                eprintln!("Risposta server non gestita: {}", txt);
+            }
+            /*
+            Err(e) => {
+                eprintln!("Errore parsing risposta server: {}", e);
+                println!("Messaggio originale: {}", txt);
+            }
+            */
+        }
+        print!("> ");
+        io::stdout().flush().unwrap();
+    }
+    Ok(Message::Close(_)) => {
+        println!("❌ Connessione chiusa dal server");
+        break;
+    }
+    Err(e) => {
+        eprintln!("Errore ricezione messaggio: {}", e);
+        break;
+    }
+    _ => {}
+}
         }
     });
 
@@ -176,11 +221,8 @@ pub async fn start_client() {
                     }
                 };
 
-                let group_msg = ChatMessage {
-                    from: username.clone(),
-                    content: MessageType::CreateGroup {
-                        group_name: group_name.clone(),
-                    },
+                let group_msg = MessageType::CreateGroup {
+                    group_name: group_name.clone(),
                 };
 
                 let group_json = serde_json::to_string(&group_msg).unwrap();
@@ -188,20 +230,14 @@ pub async fn start_client() {
                     eprintln!("Errore invio CreateGroup: {}", e);
                     continue;
                 }
-
-                // Aspetta conferma dal server
-                // Nota: qui non possiamo più leggere read (è nel task), quindi rimuovi questa parte se necessario
             }
             "2" => {
-                print!("Nome del gruppo: ");
+                print!("ID del gruppo: ");
                 io::stdout().flush().unwrap();
 
-                let group_name = match lines.next_line().await {
-                    Ok(Some(name)) if !name.trim().is_empty() => name.trim().to_string(),
-                    _ => {
-                        println!("Nome gruppo non valido, riprova.");
-                        continue;
-                    }
+                let group_id = match lines.next_line().await {
+                    Ok(Some(id_str)) => id_str.trim().parse::<i64>().ok(),
+                    _ => None,
                 };
 
                 print!("Messaggio: ");
@@ -215,30 +251,28 @@ pub async fn start_client() {
                     }
                 };
 
-                let chat_msg = ChatMessage {
-                    from: username.clone(),
-                    content: MessageType::Text {
-                        to: group_name,
-                        text: testo,
+                let msg = MessageType::Text {
+                    message: IncomingMessage {
+                        group_id,
+                        recipient_id: None,
+                        content: testo,
+                        timestamp: chrono::Utc::now().to_rfc3339(),
                     },
                 };
 
-                let json = serde_json::to_string(&chat_msg).unwrap();
+                let json = serde_json::to_string(&msg).unwrap();
                 if let Err(e) = write.send(Message::Text(json)).await {
                     eprintln!("Errore invio messaggio a gruppo: {}", e);
                     continue;
                 }
             }
             "3" => {
-                print!("Username destinatario: ");
+                print!("ID utente destinatario: ");
                 io::stdout().flush().unwrap();
 
-                let to_user = match lines.next_line().await {
-                    Ok(Some(u)) if !u.trim().is_empty() => u.trim().to_string(),
-                    _ => {
-                        println!("Username destinatario non valido, riprova.");
-                        continue;
-                    }
+                let recipient_id = match lines.next_line().await {
+                    Ok(Some(id_str)) => id_str.trim().parse::<i64>().ok(),
+                    _ => None,
                 };
 
                 print!("Messaggio: ");
@@ -252,15 +286,15 @@ pub async fn start_client() {
                     }
                 };
 
-                let chat_msg = ChatMessage {
-                    from: username.clone(),
-                    content: MessageType::Text {
-                        to: to_user,
-                        text: testo,
+                let msg = MessageType::Text {
+                    message: IncomingMessage {
+                        group_id: None,
+                        recipient_id,
+                        content: testo,
+                        timestamp: chrono::Utc::now().to_rfc3339(),
                     },
                 };
-
-                let json = serde_json::to_string(&chat_msg).unwrap();
+                let json = serde_json::to_string(&msg).unwrap();
                 if let Err(e) = write.send(Message::Text(json)).await {
                     eprintln!("Errore invio messaggio a utente: {}", e);
                     continue;

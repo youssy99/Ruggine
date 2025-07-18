@@ -1,14 +1,14 @@
-
-mod users;    // Gestione utenti (registrazione, login, lista utenti)
-mod groups;   // Gestione gruppi (creazione, inviti, membri)
-mod messages; // Gestione messaggi (invio, ricezione, broadcast)
-mod server;   // Gestione connessioni WebSocket e dispatch
-mod database;
+mod users;      // Gestione utenti (registrazione, login, lista utenti)
+mod groups;     // Gestione gruppi (creazione, inviti, membri)
+mod messages;   // Gestione messaggi (invio, ricezione, broadcast)
+mod server;     // Gestione connessioni WebSocket e dispatch
+mod database;   // Gestione DB e funzioni persistenti
 mod monitoring; // Monitoraggio prestazioni CPU
 
 use std::sync::Arc;
 use sqlx::sqlite::SqlitePool;
 use monitoring::CpuMonitor;
+use database::init_db;
 
 #[tokio::main]
 async fn main() {
@@ -21,7 +21,6 @@ async fn main() {
     // Calcola il path di ruggine.db e cpu_usage_log.txt risalendo dalla directory dell'eseguibile
     let (db_path, log_file_path) = match std::env::current_exe() {
         Ok(mut exe_path) => {
-            // target/release/ruggine-server.exe -> risalgo 3 volte
             exe_path.pop();
             exe_path.pop();
             exe_path.pop(); 
@@ -37,9 +36,17 @@ async fn main() {
             "cpu_usage_log.txt".to_string()
         ),
     };
-    
-    let db = SqlitePool::connect(&format!("sqlite://{}", db_path)).await.expect("Impossibile aprire il database");
-    
+
+    // Crea il pool e inizializza il database
+    let db = SqlitePool::connect(&format!("sqlite://{}", db_path))
+        .await
+        .expect("Impossibile aprire il database");
+
+    // Inizializza le tabelle
+    if let Err(e) = init_db(&db).await {
+        panic!("Errore durante l'inizializzazione del database: {}", e);
+    }
+
     let cpu_monitor = CpuMonitor::new(log_file_path);
     tokio::spawn(async move {
         cpu_monitor.start_monitoring().await;

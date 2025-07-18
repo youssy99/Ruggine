@@ -25,7 +25,15 @@ pub enum MessageType {
 pub enum ServerResponse {
     /// Nuovo messaggio ricevuto (inoltro)
     NewMessage { message: OutgoingMessage },
+    Error { code: u16, error: String },
     /// Storico messaggi richiesto
     MessageHistory { messages: Vec<OutgoingMessage> },
+    InviteSent {
+    invited_user_id: i64,
+    group_name: String,
+},
+InviteNotification {
+    group_name: String,
+}
 }
 

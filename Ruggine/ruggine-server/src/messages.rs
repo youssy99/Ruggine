@@ -3,7 +3,6 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use sqlx::SqlitePool;
 use log::info;
-use sqlx::SqlitePool;
 use crate::database;
 use crate::server::Users;
 use tokio_tungstenite::tungstenite::protocol::Message as WsMessage;
@@ -73,13 +72,19 @@ pub fn validate_get_messages_request(req: &GetMessagesRequest) -> Result<(), Str
     Ok(())
 }
 
-pub async fn handle_chat_message(message: &IncomingMessage, addr: SocketAddr, db: SqlitePool, users: Users, id_utente: i64) -> Result<(), String> {
+pub async fn handle_chat_message(
+    message: &IncomingMessage,
+    addr: SocketAddr,
+    db: Arc<SqlitePool>,   // <-- qui Arc<SqlitePool>
+    users: Users,
+    id_utente: i64
+) -> Result<(), String> {
     info!("[messages] Gestione messaggio chat da {}: {:?}", addr, message);
     let users_map = users.read().await;
     let sender_info = match users_map.get(&id_utente) {
         Some((info, _tx)) => info,
         None => {
-            return Err("500|Utente non trovato in users map".to_string());//non dovrebbe capitare, utente che manda messaggio è attivo per forza
+            return Err("500|Utente non trovato in users map".to_string());
         }
     };
     // Validazione esistenza destinatario/gruppo
@@ -129,7 +134,6 @@ pub async fn handle_chat_message(message: &IncomingMessage, addr: SocketAddr, db
     }
     // Messaggio di gruppo 
     else if let Some(group_id) = message.group_id {
-        
         let member_ids = match crate::database::get_group_member_ids(&db, group_id).await {
             Ok(ids) => ids,
             Err(e) => {
@@ -146,7 +150,12 @@ pub async fn handle_chat_message(message: &IncomingMessage, addr: SocketAddr, db
     Ok(())
 }
 
-pub async fn handle_get_messages(request: &GetMessagesRequest, db: SqlitePool, _users: Users, _id_utente: i64) -> Result<Vec<OutgoingMessage>, String> {
+pub async fn handle_get_messages(
+    request: &GetMessagesRequest,
+    db: Arc<SqlitePool>,   // <-- qui Arc<SqlitePool>
+    _users: Users,
+    _id_utente: i64
+) -> Result<Vec<OutgoingMessage>, String> {
     // Validazione esistenza destinatario/gruppo
     if let Some(group_id) = request.group_id {
         let exists = crate::database::group_exists(&db, group_id).await.map_err(|e| format!("500|Errore verifica gruppo: {}", e))?;
@@ -176,4 +185,4 @@ pub async fn handle_get_messages(request: &GetMessagesRequest, db: SqlitePool, _
         }
     }).collect();
     Ok(messages)
-} 
+}
