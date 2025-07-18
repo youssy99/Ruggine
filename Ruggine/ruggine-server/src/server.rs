@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{RwLock, mpsc, Mutex};
 use crate::database::{init_db, registra_utente, login_utente};
+use sqlx::SqlitePool;
 
 pub type Tx = mpsc::UnboundedSender<Message>;
 pub type Users = Arc<RwLock<HashMap<String, Tx>>>;
@@ -41,8 +42,8 @@ pub async fn run(addr: &str) {
 }
 
 async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, users: Users) {
-    let conn = init_db("database.db").expect("Impossibile aprire il DB");
-    let db = Arc::new(Mutex::new(conn));
+    let pool = Arc::new(SqlitePool::connect("sqlite:database.db").await.unwrap());
+    init_db(&pool).await.expect("Errore nell'inizializzazione del database");
 
     let ws_stream = match accept_async(stream).await {
         Ok(ws) => ws,
@@ -76,8 +77,8 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
 
     match &chat_msg.content {
         MessageType::Register { username: u, password: p } => {
-            let db_guard = db.lock().await;
-            match registra_utente(&db_guard, u, p) {
+            let result = registra_utente(&pool, u, p).await;
+            match result {
                 Ok(_) => {
                     users.write().await.insert(u.clone(), tx.clone());
                     username = Some(u.clone());
@@ -109,9 +110,10 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                 }
             }
         }
+
         MessageType::Login { username: u, password: p } => {
-            let db_guard = db.lock().await;
-            match login_utente(&db_guard, u, p) {
+            let result = login_utente(&pool, u, p).await;
+            match result {
                 Ok(true) => {
                     users.write().await.insert(u.clone(), tx.clone());
                     username = Some(u.clone());
@@ -157,6 +159,7 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                 }
             }
         }
+
         _ => {
             info!("Primo messaggio non è Register/Login da {}", addr);
             let response = ChatMessage {
@@ -192,22 +195,44 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                         info!("Messaggio deserializzato da {}: {:?}", addr, chat_msg);
                         match &chat_msg.content {
                             MessageType::Invite { .. } => {
-                                if let Some(response) = crate::groups::handle_group_message(&chat_msg, addr).await {
+                                if let Some(response) = crate::groups::handle_group_message(
+                                    &chat_msg,
+                                    addr,
+                                    pool.clone(),
+                                ).await {
                                     let json = serde_json::to_string(&response).unwrap();
                                     let mut w = write.lock().await;
                                     let _ = w.send(Message::Text(json)).await;
                                 }
                             }
                             MessageType::CreateGroup { .. } => {
-                                let db_clone = db.clone();
-                                if let Some(response) = crate::groups::handle_create_group(&chat_msg, addr, db_clone).await {
+                                if let Some(response) = crate::groups::handle_create_group(
+                                    &chat_msg,
+                                    addr,
+                                    pool.clone(),
+                                ).await {
+                                    let json = serde_json::to_string(&response).unwrap();
+                                    let mut w = write.lock().await;
+                                    let _ = w.send(Message::Text(json)).await;
+                                }
+                            }
+                            MessageType::JoinGroup { group_name } => {
+                                if let Some(response) = crate::groups::handle_group_message(
+                                    &chat_msg,
+                                    addr,
+                                    pool.clone(),
+                                ).await {
                                     let json = serde_json::to_string(&response).unwrap();
                                     let mut w = write.lock().await;
                                     let _ = w.send(Message::Text(json)).await;
                                 }
                             }
                             MessageType::Text { .. } => {
-                                if let Some(response) = crate::messages::handle_chat_message(&chat_msg, addr).await {
+                                if let Some(response) = crate::messages::handle_chat_message(
+                                    &chat_msg,
+                                    addr,
+                                    pool.clone(),
+                                ).await {
                                     let json = serde_json::to_string(&response).unwrap();
                                     let mut w = write.lock().await;
                                     let _ = w.send(Message::Text(json)).await;

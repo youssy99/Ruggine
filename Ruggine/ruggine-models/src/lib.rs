@@ -9,6 +9,7 @@ pub enum MessageType {
     Text { to: String, text: String },
     CreateGroup { group_name: String },
     Invite { user: String, group: String },
+    JoinGroup {group_name: String},
     // Aggiungi altri tipi secondo necessità
 }
 
