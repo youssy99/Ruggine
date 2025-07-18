@@ -3,6 +3,7 @@
 
 use sqlx::SqlitePool;
 use sqlx::QueryBuilder;
+use sqlx::Row;
 use ruggine_models::PersistentMessage;
 use ruggine_models::GetMessagesRequest;
 
@@ -47,4 +48,30 @@ pub async fn get_messages(pool: &SqlitePool, request: &GetMessagesRequest) -> Re
     let query = builder.build_query_as::<(i64, i64, String, String, String)>();
     let rows = query.fetch_all(pool).await?;
     Ok(rows)
+}
+
+pub async fn get_group_member_ids(pool: &SqlitePool, group_id: i64) -> Result<Vec<i64>, sqlx::Error> {
+    let mut builder = sqlx::QueryBuilder::new("SELECT user_id FROM group_members WHERE group_id = ");
+    builder.push_bind(group_id);
+    let query = builder.build();
+    let rows = query.fetch_all(pool).await?;
+    Ok(rows.into_iter().map(|row| row.get_unchecked(0)).collect())//get_unchecked(0) solo prima colonna
+}
+
+pub async fn user_exists(pool: &SqlitePool, user_id: i64) -> Result<bool, sqlx::Error> {
+    let mut builder = sqlx::QueryBuilder::new("SELECT COUNT(1) FROM users WHERE id = ");
+    builder.push_bind(user_id);
+    let query = builder.build();
+    let row = query.fetch_one(pool).await?;
+    let count: i64 = row.try_get(0)?;
+    Ok(count > 0)
+}
+
+pub async fn group_exists(pool: &SqlitePool, group_id: i64) -> Result<bool, sqlx::Error> {
+    let mut builder = sqlx::QueryBuilder::new("SELECT COUNT(1) FROM groups WHERE id = ");
+    builder.push_bind(group_id);
+    let query = builder.build();
+    let row = query.fetch_one(pool).await?;
+    let count: i64 = row.try_get(0)?;
+    Ok(count > 0)
 }

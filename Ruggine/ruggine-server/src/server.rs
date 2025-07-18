@@ -53,7 +53,18 @@ pub async fn run(addr: &str, db: SqlitePool) {
 }
 
 async fn send_error(write: Arc<Mutex<impl SinkExt<Message> + Unpin>>, error_msg: &str) {
-    let error_json = serde_json::json!({"type": "Error", "error": error_msg}).to_string();
+    let (code, msg) = match error_msg.split_once('|') {
+        Some((c, m)) => {
+            let code_num = c.trim().parse::<u16>().unwrap_or(500); //500 non dovrebbe succedere se cose fatte bene
+            (code_num, m.trim())
+        },
+        None => (500, error_msg), //non dovrebbe succedere se cose fatte bene
+    };
+    let error_json = serde_json::json!({
+        "type": "Error",
+        "code": code,
+        "error": msg
+    }).to_string();
     let mut w = write.lock().await;
     let _ = w.send(Message::Text(error_json)).await;
 }
@@ -89,7 +100,7 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
         Ok(msg) => msg,
         Err(e) => {
             info!("Errore deserializzazione primo messaggio da {}: {}", addr, e);
-            send_error(write.clone(), &format!("Errore deserializzazione JSON: {}", e)).await;
+            send_error(write.clone(), &format!("400|Errore deserializzazione JSON: {}", e)).await;
             return;
         }
     };
@@ -146,7 +157,7 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                     let msg_type = match serde_json::from_str::<MessageType>(txt) {
                         Ok(msg) => msg,
                         Err(e) => {
-                            send_error(write.clone(), &format!("Errore deserializzazione JSON: {}", e)).await;
+                            send_error(write.clone(), &format!("400|Errore deserializzazione JSON: {}", e)).await;
                             continue;
                         }
                     };
