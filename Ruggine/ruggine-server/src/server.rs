@@ -6,18 +6,24 @@ use tokio_tungstenite::tungstenite::protocol::Message;
 use log::info;
 use std::net::SocketAddr;
 use std::process;
-use futures_util::{StreamExt, SinkExt};
-use ruggine_models::{ChatMessage, MessageType};
+use futures_util::{StreamExt, SinkExt};  // per split e ciclo di lettura WebSocket
+use ruggine_models::MessageType;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{RwLock, mpsc, Mutex};
-use crate::database::{init_db, registra_utente, login_utente};
 use sqlx::SqlitePool;
+use crate::messages::{validate_incoming_message, validate_get_messages_request};
 
+#[derive(Debug, Clone)]
+pub struct UserInfo {
+    pub id_utente: i64,
+    pub username: String,
+}
+use crate::database::{init_db, registra_utente, login_utente};
 pub type Tx = mpsc::UnboundedSender<Message>;
-pub type Users = Arc<RwLock<HashMap<String, Tx>>>;
+pub type Users = Arc<RwLock<HashMap<i64, (UserInfo, Tx)>>>;
 
-pub async fn run(addr: &str) {
+pub async fn run(addr: &str, db: SqlitePool) {
     let users: Users = Arc::new(RwLock::new(HashMap::new()));
     let listener = match TcpListener::bind(&addr).await {
         Ok(l) => l,
@@ -32,7 +38,8 @@ pub async fn run(addr: &str) {
         match listener.accept().await {
             Ok((stream, socket_addr)) => {
                 let users = users.clone();
-                tokio::spawn(handle_connection(stream, socket_addr, users));
+                let db = db.clone();
+                tokio::spawn(handle_connection(stream, socket_addr, users, db));
             }
             Err(e) => {
                 log::error!("Errore nell'accettare una connessione: {}", e);
@@ -41,10 +48,24 @@ pub async fn run(addr: &str) {
     }
 }
 
-async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, users: Users) {
-    let pool = Arc::new(SqlitePool::connect("sqlite:database.db").await.unwrap());
-    init_db(&pool).await.expect("Errore nell'inizializzazione del database");
+async fn send_error(write: Arc<Mutex<impl SinkExt<Message> + Unpin>>, error_msg: &str) {
+    let (code, msg) = match error_msg.split_once('|') {
+        Some((c, m)) => {
+            let code_num = c.trim().parse::<u16>().unwrap_or(500); //500 non dovrebbe succedere se cose fatte bene
+            (code_num, m.trim())
+        },
+        None => (500, error_msg), //non dovrebbe succedere se cose fatte bene
+    };
+    let error_json = serde_json::json!({
+        "type": "Error",
+        "code": code,
+        "error": msg
+    }).to_string();
+    let mut w = write.lock().await;
+    let _ = w.send(Message::Text(error_json)).await;
+}
 
+async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, users: Users, db: SqlitePool) {
     let ws_stream = match accept_async(stream).await {
         Ok(ws) => ws,
         Err(e) => {
@@ -57,6 +78,10 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
     let (write, mut read) = ws_stream.split();
     let write = Arc::new(Mutex::new(write));
     let (tx, mut rx) = mpsc::unbounded_channel::<Message>();
+    // Username da associare dopo login
+    let id_utente: i64;
+
+    
     let mut username: Option<String> = None;
 
     let first_msg = match read.next().await {
@@ -67,10 +92,11 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
         }
     };
 
-    let chat_msg = match serde_json::from_str::<ChatMessage>(&first_msg) {
+    let msg_type = match serde_json::from_str::<MessageType>(&first_msg) {
         Ok(msg) => msg,
         Err(e) => {
             info!("Errore deserializzazione primo messaggio da {}: {}", addr, e);
+            send_error(write.clone(), &format!("400|Errore deserializzazione JSON: {}", e)).await;
             return;
         }
     };
@@ -156,8 +182,27 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                     let mut w = write.lock().await;
                     let _ = w.send(Message::Text(json)).await;
                     return;
+    match &msg_type {
+        MessageType::Login { id,username } => {
+            users.write().await.insert(*id, (UserInfo { id_utente: *id, username: username.clone() }, tx.clone()));
+            id_utente = *id;
+            /*
+            // Quando inserisci un utente dopo login/registrazione:
+            // users.write().await.insert(id_utente, (UserInfo { id_utente, username: username.clone() }, tx.clone()));
+            // Quando rimuovi:
+            // users.write().await.remove(&id_utente);
+            // Quando cerchi:
+            // users.read().await.get(&id_utente)
+            id_utente = ... (da login/registrazione)
+            // Rispondi al client (opzionale)
+            if let Some(response) = crate::users::handle_user_message(&msg_type, addr).await {
+                let json = serde_json::to_string(&response).unwrap();
+                let mut w = write.lock().await;
+                if let Err(e) = w.send(Message::Text(json)).await {
+                    info!("Errore nell'inviare risposta a {}: {}", addr, e);
                 }
             }
+            */
         }
 
         _ => {
@@ -172,10 +217,13 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
             let json = serde_json::to_string(&response).unwrap();
             let mut w = write.lock().await;
             let _ = w.send(Message::Text(json)).await;
+            // Puoi anche inviare un messaggio di errore qui
+            send_error(write.clone(), "Primo messaggio non è Register/Login").await;
             return;
         }
     }
 
+    // --- Avvia la task di invio solo dopo autenticazione ---
     let write_clone = write.clone();
     tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
@@ -189,53 +237,56 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
 
     while let Some(msg) = read.next().await {
         match msg {
-            Ok(Message::Text(txt)) => {
-                match serde_json::from_str::<ChatMessage>(&txt) {
-                    Ok(chat_msg) => {
-                        info!("Messaggio deserializzato da {}: {:?}", addr, chat_msg);
-                        match &chat_msg.content {
-                            MessageType::Invite { .. } => {
-                                if let Some(response) = crate::groups::handle_group_message(
-                                    &chat_msg,
-                                    addr,
-                                    pool.clone(),
-                                ).await {
-                                    let json = serde_json::to_string(&response).unwrap();
-                                    let mut w = write.lock().await;
-                                    let _ = w.send(Message::Text(json)).await;
+            Ok(msg) => {
+                info!("Ricevuto da {}: {:?}", addr, msg);
+                if let Message::Text(txt) = &msg {
+                    let msg_type = match serde_json::from_str::<MessageType>(txt) {
+                        Ok(msg) => msg,
+                        Err(e) => {
+                            send_error(write.clone(), &format!("400|Errore deserializzazione JSON: {}", e)).await;
+                            continue;
+                        }
+                    };
+                    match &msg_type {
+                        MessageType::Register { .. } | MessageType::Login { .. } => {
+                            // Ignora: già autenticato
+                        }
+                        MessageType::Invite { .. } => {
+                            /*
+                            if let Some(response) = crate::groups::handle_group_message(&msg_type, addr).await {
+                                let json = serde_json::to_string(&response).unwrap();
+                                let mut w = write.lock().await;
+                                if let Err(e) = w.send(Message::Text(json)).await {
+                                    info!("Errore nell'inviare risposta a {}: {}", addr, e);
                                 }
                             }
-                            MessageType::CreateGroup { .. } => {
-                                if let Some(response) = crate::groups::handle_create_group(
-                                    &chat_msg,
-                                    addr,
-                                    pool.clone(),
-                                ).await {
-                                    let json = serde_json::to_string(&response).unwrap();
-                                    let mut w = write.lock().await;
-                                    let _ = w.send(Message::Text(json)).await;
-                                }
+                            */
+                        }
+                        MessageType::Text { message } => {
+                            if let Err(err_msg) = validate_incoming_message(message) {
+                                send_error(write.clone(), &err_msg).await;
+                                continue;
                             }
-                            MessageType::JoinGroup { group_name } => {
-                                if let Some(response) = crate::groups::handle_group_message(
-                                    &chat_msg,
-                                    addr,
-                                    pool.clone(),
-                                ).await {
-                                    let json = serde_json::to_string(&response).unwrap();
-                                    let mut w = write.lock().await;
-                                    let _ = w.send(Message::Text(json)).await;
-                                }
+                            if let Err(err_msg) = crate::messages::handle_chat_message(message, addr, db.clone(), users.clone(), id_utente).await {
+                                send_error(write.clone(), &err_msg).await;
                             }
-                            MessageType::Text { .. } => {
-                                if let Some(response) = crate::messages::handle_chat_message(
-                                    &chat_msg,
-                                    addr,
-                                    pool.clone(),
-                                ).await {
-                                    let json = serde_json::to_string(&response).unwrap();
+                        }
+                        MessageType::GetMessages { request } => {
+                            if let Err(err_msg) = validate_get_messages_request(request) {
+                                send_error(write.clone(), &err_msg).await;
+                                continue;
+                            }
+                            match crate::messages::handle_get_messages(request, db.clone(), users.clone(), id_utente).await {
+                                Ok(messages) => {
+                                    let server_response = ruggine_models::ServerResponse::MessageHistory { messages };
+                                    let json = serde_json::to_string(&server_response).unwrap();
                                     let mut w = write.lock().await;
-                                    let _ = w.send(Message::Text(json)).await;
+                                    if let Err(e) = w.send(Message::Text(json)).await {
+                                        info!("Errore nell'inviare risposta a {}: {}", addr, e);
+                                    }
+                                }
+                                Err(err_msg) => {
+                                    send_error(write.clone(), &err_msg).await;
                                 }
                             }
                             _ => {}
@@ -243,6 +294,8 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                     }
                     Err(e) => {
                         info!("Errore deserializzazione JSON da {}: {}", addr, e);
+                            }
+                        }
                     }
                 }
             }
