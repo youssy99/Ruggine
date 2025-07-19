@@ -119,6 +119,7 @@ pub async fn handle_chat_message(
         sender_id: sender_info.id_utente,
         sender_name: sender_info.username.clone(),
         content: message.content.clone(),
+        recipient_id: message.recipient_id.unwrap_or(0), // 0 se non è un messaggio privato
         timestamp: message.timestamp.clone(),
     };
     let server_response = ServerResponse::NewMessage { message: outgoing };
@@ -128,6 +129,7 @@ pub async fn handle_chat_message(
     if let Some(recipient_id) = message.recipient_id {
         if let Some((_info, tx)) = users_map.get(&recipient_id) {
             let _ = tx.send(WsMessage::Text(response_json.clone()));
+            println!("Messaggio inoltrato a {}: {}", recipient_id, response_json);
         } else {
             info!("Destinatario {} non connesso", recipient_id);
         }
@@ -181,6 +183,7 @@ pub async fn handle_get_messages(
             sender_id,
             sender_name: username,
             content,
+            recipient_id: request.recipient_id.unwrap_or(0), // 0 se non è un messaggio privato
             timestamp,
         }
     }).collect();

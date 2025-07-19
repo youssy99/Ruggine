@@ -10,12 +10,26 @@ pub enum MessageType {
     Register { username: String, password: String },
     Login { id: i64, username: String, password: String },
     Text { message: IncomingMessage },
-    CreateGroup { group_name: String },
+    CreateGroup { group_name: String},
     /// Messaggio di testo: il client invia IncomingMessage, il server lo trasforma in PersistentMessage
-    Invite { user: String, group: String },
+    Invite { user_id: i64, group_id: i64 },
     JoinGroup {group_name: String},
     /// Richiesta di recupero messaggi
     GetMessages { request: GetMessagesRequest },
+    RequestGroupMembers {
+        group_name: String,
+    },
+    RemoveMember {
+        group_name: String,
+        user_name: String,
+    },
+    DeleteGroup {
+        group_name: String,
+    },
+    LeaveGroup {
+        group_name: String,
+        username: String,  // se serve, altrimenti prendi da sessione
+    },
     // Aggiungi altri tipi secondo necessità
 }
 
@@ -28,12 +42,9 @@ pub enum ServerResponse {
     Error { code: u16, error: String },
     /// Storico messaggi richiesto
     MessageHistory { messages: Vec<OutgoingMessage> },
-    InviteSent {
-    invited_user_id: i64,
-    group_name: String,
-},
-InviteNotification {
-    group_name: String,
-}
+    GroupCreated { group_id: i64 },
+    InviteSent { invited_user_id: i64, group_name: String },
+    InviteReceived { owner_id: i64, group_name: String },
+    GroupMembers { group_id: i64, members: Vec<(i64, String)> },
 }
 

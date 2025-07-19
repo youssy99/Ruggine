@@ -16,6 +16,7 @@ pub struct OutgoingMessage {
     pub sender_id: i64,
     pub sender_name: String,
     pub content: String,
+    pub recipient_id: i64,
     pub timestamp: String,
 }
 

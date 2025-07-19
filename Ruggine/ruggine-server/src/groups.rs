@@ -11,43 +11,35 @@ pub async fn handle_create_group(
     pool: Arc<SqlitePool>,
 ) -> ServerResponse {
     match crea_gruppo(&pool, group_name, username).await {
-        Ok(true) => {
-            info!("Gruppo '{}' creato da {}", group_name, username);
-            ServerResponse::NewMessage {
-                message: OutgoingMessage {
-                    message_id: 0, // qui metti id reale se vuoi
-                    sender_id: 0,  // id server o 0
-                    sender_name: "server".to_string(),
-                    content: format!("Gruppo '{}' creato con successo", group_name),
-                    timestamp: chrono::Utc::now().to_rfc3339(),
-                }
-            }
+        Ok(Some(group_id)) => {
+            info!("Gruppo '{}' creato da {} con ID {}", group_name, username, group_id);
+            ServerResponse::GroupCreated { group_id }
         }
-        Ok(false) => ServerResponse::Error {
+        Ok(None) => ServerResponse::Error {
             code: 409,
             error: format!("Il gruppo '{}' esiste già", group_name),
         },
         Err(e) => ServerResponse::Error {
             code: 500,
             error: format!("Errore nella creazione del gruppo '{}': {}", group_name, e),
-        }
+        },
     }
 }
 
 pub async fn handle_group_message(
     msg: &MessageType,
-    username: &str,
+    user_id: &i64,
     pool: Arc<SqlitePool>,
 ) -> ServerResponse {
     match msg {
-        MessageType::Invite { user, group } => {
-            info!("[groups] Invito utente '{}' al gruppo '{}'", user, group);
+        MessageType::Invite { user_id, group_id } => {
+            info!("[groups] Invito utente '{}' al gruppo '{}'", user_id, group_id);
 
             // 1. Recupera ID utente
             let invited_user_id = match sqlx::query_scalar::<_, i64>(
-                "SELECT id FROM utenti WHERE username = ?"
+                "SELECT id FROM utenti WHERE id = ?"
             )
-            .bind(user)
+            .bind(user_id)
             .fetch_optional(&*pool)
             .await
             {
@@ -55,7 +47,7 @@ pub async fn handle_group_message(
                 Ok(None) => {
                     return ServerResponse::Error {
                         code: 404,
-                        error: format!("Utente '{}' non esiste.", user),
+                        error: format!("Utente '{}' non esiste.", user_id),
                     };
                 }
                 Err(e) => {
@@ -67,14 +59,53 @@ pub async fn handle_group_message(
             };
 
             // 2. Verifica esistenza gruppo
-            let group_exists = match sqlx::query_scalar::<_, i64>(
-                "SELECT COUNT(*) FROM gruppi WHERE nome = ?"
+            let group_name = match sqlx::query_scalar::<_, String>(
+                "SELECT nome FROM gruppi WHERE id = ?"
             )
-            .bind(group)
-            .fetch_one(&*pool)
+            .bind(group_id)
+            .fetch_optional(&*pool)
             .await
             {
-                Ok(count) => count > 0,
+                Ok(Some(name)) => {
+                    name
+                },
+                Ok(None) => {
+                    return ServerResponse::Error {
+                        code: 404,
+                        error: format!("Gruppo '{}' non esiste.", group_id),
+                    };
+                }
+                Err(e) => {
+                    return ServerResponse::Error {
+                        code: 500,
+                        error: format!("Errore DB (gruppo): {}", e),
+                    };
+                }
+            };
+            return ServerResponse::InviteSent {
+                group_name,
+                invited_user_id,
+            };
+        }
+        MessageType::JoinGroup { group_name } => {
+            //info!("[groups] Utente '{}' richiede join al gruppo '{}'", username, group_name);
+
+            let group_id = match sqlx::query_scalar::<_, i64>(
+                "SELECT id FROM gruppi WHERE nome = ?"
+            )
+            .bind(group_name)
+            .fetch_optional(&*pool)
+            .await
+            {
+                Ok(Some(id)) => {
+                    id
+                },
+                Ok(None) => {
+                    return ServerResponse::Error {
+                        code: 404,
+                        error: format!("Gruppo '{}' non esiste.", group_name),
+                    };
+                }
                 Err(e) => {
                     return ServerResponse::Error {
                         code: 500,
@@ -83,60 +114,17 @@ pub async fn handle_group_message(
                 }
             };
 
-            if !group_exists {
-                return ServerResponse::Error {
-                    code: 404,
-                    error: format!("Gruppo '{}' non esiste.", group),
-                };
-            }
-
-            // 3. Aggiunta al gruppo
-            match aggiungi_utente_al_gruppo(&pool, group, user).await {
-                Ok(true) => {
-                    ServerResponse::InviteSent {
-                        invited_user_id,
-                        group_name: group.clone(),
-                    }
-                }
-                Ok(false) => ServerResponse::Error {
-                    code: 409,
-                    error: format!("Utente '{}' è già membro del gruppo '{}'", user, group),
-                },
-                Err(e) => ServerResponse::Error {
-                    code: 500,
-                    error: format!("Errore durante aggiunta a gruppo: {}", e),
-                }
-            }
-        }
-
-        MessageType::JoinGroup { group_name } => {
-            info!("[groups] Utente '{}' richiede join al gruppo '{}'", username, group_name);
-
-            let group_exists = sqlx::query_scalar::<_, i64>(
-                "SELECT COUNT(*) FROM gruppi WHERE nome = ?"
-            )
-            .bind(group_name)
-            .fetch_one(&*pool)
-            .await
-            .unwrap_or(0) > 0;
-
-            if !group_exists {
-                return ServerResponse::Error {
-                    code: 404,
-                    error: format!("Il gruppo '{}' non esiste.", group_name),
-                };
-            }
-
-            match aggiungi_utente_al_gruppo(&pool, group_name, username).await {
+            match aggiungi_utente_al_gruppo(&pool, &user_id, &group_id).await {
                 Ok(true) => ServerResponse::NewMessage {
-    message: OutgoingMessage {
-        message_id: 0,
-        sender_id: 0,
-        sender_name: "server".to_string(),
-        content: format!("Sei stato aggiunto al gruppo '{}'", group_name),
-        timestamp: chrono::Utc::now().to_rfc3339(),
-    }
-},
+                    message: OutgoingMessage {
+                        message_id: 0,
+                        sender_id: 0,
+                        sender_name: "server".to_string(),
+                        content: format!("Sei stato aggiunto al gruppo '{}'", group_name),
+                        recipient_id: *user_id,
+                        timestamp: chrono::Utc::now().to_rfc3339(),
+                    }
+                },
                 Ok(false) => ServerResponse::Error {
                     code: 409,
                     error: format!("Sei già membro del gruppo '{}'", group_name),
