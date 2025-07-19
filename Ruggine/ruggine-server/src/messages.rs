@@ -108,8 +108,12 @@ pub async fn handle_chat_message(
         timestamp: message.timestamp.clone(),
     };
     let message_id = match database::save_message(&db, &persistent).await {
-        Ok(id) => id,
+        Ok(id) => {
+            info!("[messages] Messaggio salvato con ID: {}", id);  // ← Aggiungi questo log
+            id
+        },
         Err(e) => {
+            info!("[messages] Errore salvataggio messaggio: {}", e);  // ← Aggiungi questo log
             return Err(format!("500|Errore salvataggio messaggio: {}", e));
         }
     };

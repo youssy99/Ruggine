@@ -252,27 +252,25 @@ async fn handle_connection(
                             MessageType::CreateGroup { group_name } => {
                                 if let Some(ref user) = username {
                                     let response = handle_create_group(&group_name, user.as_str(), db.clone()).await;
-                                        match response {
-                                            ServerResponse::GroupCreated { group_id } => {
-                                                match serde_json::to_string(&response) {
-                                                    Ok(json) => {
-                                                        let mut w = write.lock().await;
-                                                        let _ = w.send(Message::Text(json)).await;
-                                                    }
-                                                    Err(e) => {
-                                                        send_error(write.clone(), &format!("500|Errore serializzazione risposta: {}", e)).await;
-                                                    }
+                                    match response {
+                                        ServerResponse::GroupCreated { group_id } => {
+                                            match serde_json::to_string(&response) {
+                                                Ok(json) => {
+                                                    let mut w = write.lock().await;
+                                                    let _ = w.send(Message::Text(json)).await;
+                                                }
+                                                Err(e) => {
+                                                    send_error(write.clone(), &format!("500|Errore serializzazione risposta: {}", e)).await;
                                                 }
                                             }
-
-                                            ServerResponse::Error { code, error } => {
-                                                send_error(write.clone(), &format!("{}|{}", code, error)).await;
-                                            }
-
-                                            _ => {
-                                                send_error(write.clone(), "500|Risposta inattesa dal server").await;
-                                            }
                                         }
+                                        ServerResponse::Error { code, error } => {
+                                            send_error(write.clone(), &format!("{}|{}", code, error)).await;
+                                        }
+                                        _ => {
+                                            send_error(write.clone(), "500|Risposta inattesa dal server").await;
+                                        }
+                                    }
                                 } else {
                                     send_error(write.clone(), "401|Utente non autenticato").await;
                                 }
@@ -325,105 +323,105 @@ async fn handle_connection(
                                 }
                             }
                             MessageType::RequestGroupMembers { group_name } => {
-                            if let Some(ref _username_val) = username {
-                                match get_group_members(&db, &group_name).await {
-                                    Ok((group_id, members)) => {
-                                        let response = ServerResponse::GroupMembers {
-                                            group_id,
-                                            members,
+                                if let Some(ref _username_val) = username {
+                                    match get_group_members(&db, &group_name).await {
+                                        Ok((group_id, members)) => {
+                                            let response = ServerResponse::GroupMembers {
+                                                group_id,
+                                                members,
+                                            };
+                                            if let Ok(json) = serde_json::to_string(&response) {
+                                                let mut w = write.lock().await;
+                                                let _ = w.send(Message::Text(json)).await;
+                                            }
+                                        }
+                                        Err(e) => {
+                                            send_error(write.clone(), &format!("404|{}", e)).await;
+                                        }
+                                    }
+                                } else {
+                                    send_error(write.clone(), "401|Utente non autenticato").await;
+                                }
+                            }
+                            MessageType::RemoveMember { group_name, user_name } => {
+                                if let Some(ref _username_val) = username {
+                                    match remove_user_from_group(&db, &group_name, &user_name).await {
+                                        Ok(()) => {
+                                            let server_msg = OutgoingMessage {
+                                                message_id: 0,
+                                                sender_id: 0,
+                                                sender_name: "server".to_string(),
+                                                content: format!("Utente '{}' rimosso dal gruppo '{}'", user_name, group_name),
+                                                recipient_id: id_utente, // Inoltro al mittente
+                                                timestamp: chrono::Utc::now().timestamp().to_string(),
+                                            };
+                                            let response = ServerResponse::NewMessage { message: server_msg };
+                                            if let Ok(json) = serde_json::to_string(&response) {
+                                                let mut w = write.lock().await;
+                                                let _ = w.send(Message::Text(json)).await;
+                                            }
+                                        }
+                                        Err(e) => {
+                                            send_error(write.clone(), &format!("500|Errore: {}", e)).await;
+                                        }
+                                    }
+                                } else {
+                                    send_error(write.clone(), "401|Utente non autenticato").await;
+                                }
+                            }
+                            MessageType::DeleteGroup { group_name } => {
+                                if let Some(ref username) = username {
+                                    match delete_group_by_name(&db, &group_name).await {
+                                        Ok(()) => {
+                                            // Crea un OutgoingMessage di conferma
+                                            let outgoing_msg = OutgoingMessage {
+                                                message_id: 0,             // 0 o un id fittizio, visto che non è un messaggio normale
+                                                sender_id: 0,              // 0 per identificare il server
+                                                sender_name: "server".into(),
+                                                content: format!("Gruppo '{}' cancellato con successo", group_name),
+                                                recipient_id: 0,           // 0 o un id generico (oppure potresti mettere l'id dell'utente)
+                                                timestamp: chrono::Utc::now().to_rfc3339(),
+                                            };
+
+                                            let response = ServerResponse::NewMessage { message: outgoing_msg };
+
+                                            if let Ok(json) = serde_json::to_string(&response) {
+                                                let mut w = write.lock().await;
+                                                let _ = w.send(Message::Text(json)).await;
+                                            }
+                                        }
+                                        Err(e) => {
+                                            send_error(write.clone(), &format!("500|Errore: {}", e)).await;
+                                        }
+                                    }
+                                } else {
+                                    send_error(write.clone(), "401|Utente non autenticato").await;
+                                }
+                            }
+                            MessageType::LeaveGroup { group_name, username } => {
+                                match leave_group_by_name(&db, &username, &group_name).await {
+                                    Ok(()) => {
+                                        // Costruisci un OutgoingMessage di notifica (sender_id = 0, server)
+                                        let msg = OutgoingMessage {
+                                            message_id: 0,        // o genera un id se serve
+                                            sender_id: 0,
+                                            sender_name: "server".to_string(),
+                                            content: format!("Hai lasciato il gruppo '{}'", group_name),
+                                            recipient_id: 0,      // o id dell'utente che ha lasciato
+                                            timestamp: chrono::Utc::now().to_rfc3339(),
                                         };
+                                        let response = ServerResponse::NewMessage { message: msg };
+
                                         if let Ok(json) = serde_json::to_string(&response) {
                                             let mut w = write.lock().await;
                                             let _ = w.send(Message::Text(json)).await;
                                         }
                                     }
                                     Err(e) => {
-                                        send_error(write.clone(), &format!("404|{}", e)).await;
+                                        send_error(write.clone(), &format!("500|Errore: {}", e)).await;
                                     }
                                 }
-                            } else {
-                                send_error(write.clone(), "401|Utente non autenticato").await;
                             }
-                        }
-                        MessageType::RemoveMember { group_name, user_name } => {
-                        if let Some(ref _username_val) = username {
-                            match remove_user_from_group(&db, &group_name, &user_name).await {
-                                Ok(()) => {
-                                    let server_msg = OutgoingMessage {
-                                        message_id: 0,
-                                        sender_id: 0,
-                                        sender_name: "server".to_string(),
-                                        content: format!("Utente '{}' rimosso dal gruppo '{}'", user_name, group_name),
-                                        recipient_id: id_utente, // Inoltro al mittente
-                                        timestamp: chrono::Utc::now().timestamp().to_string(),
-                                    };
-                                    let response = ServerResponse::NewMessage { message: server_msg };
-                                    if let Ok(json) = serde_json::to_string(&response) {
-                                        let mut w = write.lock().await;
-                                        let _ = w.send(Message::Text(json)).await;
-                                    }
-                                }
-                                Err(e) => {
-                                    send_error(write.clone(), &format!("500|Errore: {}", e)).await;
-                                }
-                            }
-                        } else {
-                            send_error(write.clone(), "401|Utente non autenticato").await;
-                        }
-                    }
-                    MessageType::DeleteGroup { group_name } => {
-                    if let Some(ref username) = username {
-                        match delete_group_by_name(&db, &group_name).await {
-                            Ok(()) => {
-                                // Crea un OutgoingMessage di conferma
-                                let outgoing_msg = OutgoingMessage {
-                                    message_id: 0,             // 0 o un id fittizio, visto che non è un messaggio normale
-                                    sender_id: 0,              // 0 per identificare il server
-                                    sender_name: "server".into(),
-                                    content: format!("Gruppo '{}' cancellato con successo", group_name),
-                                    recipient_id: 0,           // 0 o un id generico (oppure potresti mettere l'id dell'utente)
-                                    timestamp: chrono::Utc::now().to_rfc3339(),
-                                };
-
-                                let response = ServerResponse::NewMessage { message: outgoing_msg };
-
-                                if let Ok(json) = serde_json::to_string(&response) {
-                                    let mut w = write.lock().await;
-                                    let _ = w.send(Message::Text(json)).await;
-                                }
-                            }
-                            Err(e) => {
-                                send_error(write.clone(), &format!("500|Errore: {}", e)).await;
-                            }
-                        }
-                    } else {
-                        send_error(write.clone(), "401|Utente non autenticato").await;
-                    }
-                }
-                MessageType::LeaveGroup { group_name, username } => {
-                match leave_group_by_name(&db, &username, &group_name).await {
-                    Ok(()) => {
-                        // Costruisci un OutgoingMessage di notifica (sender_id = 0, server)
-                        let msg = OutgoingMessage {
-                            message_id: 0,        // o genera un id se serve
-                            sender_id: 0,
-                            sender_name: "server".to_string(),
-                            content: format!("Hai lasciato il gruppo '{}'", group_name),
-                            recipient_id: 0,      // o id dell'utente che ha lasciato
-                            timestamp: chrono::Utc::now().to_rfc3339(),
-                        };
-                        let response = ServerResponse::NewMessage { message: msg };
-
-                        if let Ok(json) = serde_json::to_string(&response) {
-                            let mut w = write.lock().await;
-                            let _ = w.send(Message::Text(json)).await;
-                        }
-                    }
-                    Err(e) => {
-                        send_error(write.clone(), &format!("500|Errore: {}", e)).await;
-                    }
-                }
-            }
                             _ => {
                                 send_error(write.clone(), "400|Tipo messaggio non gestito").await;
                             }

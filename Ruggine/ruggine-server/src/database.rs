@@ -22,7 +22,7 @@ pub async fn save_message(pool: &SqlitePool, msg: &PersistentMessage) -> Result<
 }
 
 pub async fn get_messages(pool: &SqlitePool, request: &GetMessagesRequest) -> Result<Vec<(i64, i64, String, String, String)>, sqlx::Error> {
-    let mut builder = QueryBuilder::new("SELECT m.id, m.sender_id, m.content, m.timestamp, u.username FROM messages m JOIN users u ON m.sender_id = u.id WHERE 1=1");
+    let mut builder = QueryBuilder::new("SELECT m.id, m.sender_id, m.content, m.timestamp, u.username FROM messages m JOIN utenti u ON m.sender_id = u.id WHERE 1=1");
     if let Some(group_id) = request.group_id {
         builder.push(" AND m.group_id = ").push_bind(group_id);
     }
@@ -49,7 +49,7 @@ pub async fn get_messages(pool: &SqlitePool, request: &GetMessagesRequest) -> Re
 }
 
 pub async fn get_group_member_ids(pool: &SqlitePool, group_id: i64) -> Result<Vec<i64>, sqlx::Error> {
-    let mut builder = sqlx::QueryBuilder::new("SELECT user_id FROM group_members WHERE group_id = ");
+    let mut builder = sqlx::QueryBuilder::new("SELECT utente_id FROM utenti_gruppi WHERE gruppo_id = ");
     builder.push_bind(group_id);
     let query = builder.build();
     let rows = query.fetch_all(pool).await?;
@@ -57,7 +57,7 @@ pub async fn get_group_member_ids(pool: &SqlitePool, group_id: i64) -> Result<Ve
 }
 
 pub async fn user_exists(pool: &SqlitePool, user_id: i64) -> Result<bool, sqlx::Error> {
-    let mut builder = sqlx::QueryBuilder::new("SELECT COUNT(1) FROM users WHERE id = ");
+    let mut builder = sqlx::QueryBuilder::new("SELECT COUNT(1) FROM utenti WHERE id = ");
     builder.push_bind(user_id);
     let query = builder.build();
     let row = query.fetch_one(pool).await?;
@@ -119,7 +119,7 @@ pub async fn init_db(pool: &SqlitePool) -> Result<(), sqlx::Error> {
 }
 
 pub async fn group_exists(pool: &SqlitePool, group_id: i64) -> Result<bool, sqlx::Error> {
-    let mut builder = sqlx::QueryBuilder::new("SELECT COUNT(1) FROM groups WHERE id = ");
+    let mut builder = sqlx::QueryBuilder::new("SELECT COUNT(1) FROM gruppi WHERE id = ");
     builder.push_bind(group_id);
     let query = builder.build();
     let row = query.fetch_one(pool).await?;
@@ -139,7 +139,7 @@ pub async fn registra_utente(pool: &SqlitePool, username: &str, password: &str) 
 
 /// Verifica login
 pub async fn login_utente(pool: &SqlitePool, username: &str, password: &str) -> Result<Option<i64>, anyhow::Error> {
-    println!("Pool: {:?}", pool);
+    //println!("Pool: {:?}", pool);
     let res: Option<i64> = sqlx::query_scalar(
         "SELECT id FROM utenti WHERE username = ? AND password = ?"
     )
@@ -205,8 +205,7 @@ pub async fn aggiungi_utente_al_gruppo(
     )
     .bind(user_id)
     .fetch_optional(pool)
-    .await?
-    .flatten();
+    .await?;
 
     if utente_id.is_none() {
         return Err(anyhow!("Utente '{}' non trovato", user_id));
@@ -218,8 +217,7 @@ pub async fn aggiungi_utente_al_gruppo(
     )
     .bind(group_id)
     .fetch_optional(pool)
-    .await?
-    .flatten();
+    .await?;
 
     if gruppo_id.is_none() {
         return Err(anyhow!("Gruppo '{}' non trovato", group_id));
@@ -235,8 +233,7 @@ pub async fn aggiungi_utente_al_gruppo(
     .bind(utente_id)
     .bind(gruppo_id)
     .fetch_optional(pool)
-    .await?
-    .flatten();
+    .await?;
 
     if exists.is_some() {
         // L’utente è già nel gruppo
