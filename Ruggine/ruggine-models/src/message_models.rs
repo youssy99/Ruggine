@@ -22,9 +22,9 @@ pub struct OutgoingMessage {
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct GetMessagesRequest {
-    pub group_id: Option<i64>,     // gruppo
-    pub recipient_id: Option<i64>, // utente diretto
-    pub limit: Option<i64>,
+    pub group_id: Option<i64>,     // se gruppo
+    pub recipient_id: Option<i64>, // se utente diretto
+    pub limit: Option<i64>,        //ultimi tot
     pub before: Option<String>,    // ISO 8601
     pub before_id: Option<i64>,    // id messaggio per disambiguare timestamp uguali
 } 

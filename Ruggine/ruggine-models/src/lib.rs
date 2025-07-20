@@ -1,5 +1,7 @@
 use serde::{Serialize, Deserialize};
 
+
+
 pub mod message_models;
 pub use message_models::{PersistentMessage, IncomingMessage, OutgoingMessage, GetMessagesRequest};
 
@@ -8,13 +10,13 @@ pub use message_models::{PersistentMessage, IncomingMessage, OutgoingMessage, Ge
 #[serde(tag = "type")]
 pub enum MessageType {
     RegisterRequest { username: String, password: String },
-    LoginRequest { id: i64, username: String, password: String },
+    LoginRequest { username: String, password: String },
     Text { message: IncomingMessage },
     CreateGroup { group_name: String},
-    /// Messaggio di testo: il client invia IncomingMessage, il server lo trasforma in PersistentMessage
+    
     Invite { username: String, group_id: i64 },
     JoinGroup { group_id: i64 },
-    /// Richiesta di recupero messaggi
+    
     GetMessages { request: GetMessagesRequest },
     RequestGroupMembers {
         group_id: i64,
@@ -29,7 +31,8 @@ pub enum MessageType {
     LeaveGroup {
         group_id: i64,
     },
-    RequestUserGroups { username: String },
+    RequestUserGroups,
+    RequestPendingInvites,
     // Aggiungi altri tipi secondo necessità
 }
 
@@ -37,18 +40,16 @@ pub enum MessageType {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum ServerResponse {
-    RegisterResponse { sender_name: String, content: String, user_id: i64 },
-    LoginResponse { sender_name: String, content: String, user_id: i64 },
-    /// Nuovo messaggio ricevuto (inoltro)
-    RegisterResponse { sender_name: String, content: String, user_id: i64 },
-    LoginResponse { sender_name: String, content: String, user_id: i64 },
+
+    RegisterResponse { user_id: i64, username: String },
+    LoginResponse { user_id: i64, username: String },
     NewMessage { message: OutgoingMessage },
     Error { code: u16, error: String },
     /// Storico messaggi richiesto
     MessageHistory { messages: Vec<OutgoingMessage> },
     GroupCreated { group_id: i64 },
-    InviteSent { invited_user_id: i64, group_name: String },
-    InviteReceived { owner_id: i64, owner_username: String, group_name: String },
+    InviteSent { invited_user_id: i64, invited_username: String, group_name: String },
+    InviteReceived { owner_id: i64, owner_username: String, group_id: i64, group_name: String },
     GroupMembers { group_id: i64, members: Vec<(i64, String)> },
     /// Notifica che l'utente è stato aggiunto al gruppo
     UserAddedToGroup { group_id: i64, group_name: String, message: String },
@@ -58,6 +59,14 @@ pub enum ServerResponse {
     GroupDeleted { group_id: i64, group_name: String, message: String },
     /// Notifica che l'utente ha abbandonato il gruppo solo a utente stesso
     GroupLeft { group_id: i64, group_name: String, message: String },
-    UserGroups { groups: Vec<String> },
+    UserGroups { groups: Vec<(i64, String)> },
+    PendingInvites { invites: Vec<InviteInfo> },
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+pub struct InviteInfo {
+    pub owner_id: i64,
+    pub owner_username: String,
+    pub group_id: i64,
+    pub group_name: String,
+}

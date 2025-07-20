@@ -78,17 +78,7 @@ pub async fn init_db(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     .execute(pool)
     .await?;
 
-    // messaggi_pendenti
-    sqlx::query(
-        "CREATE TABLE IF NOT EXISTS messaggi_pendenti (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            destinatario TEXT NOT NULL,
-            messaggio TEXT NOT NULL,
-            timestamp INTEGER DEFAULT (strftime('%s','now'))
-        )",
-    )
-    .execute(pool)
-    .await?;
+   
 
     // gruppi
     sqlx::query(
@@ -323,7 +313,6 @@ pub async fn leave_group_by_id(
     Ok(())
 }
 
-<<<<<<< HEAD
 pub async fn get_group_name_by_id(
     pool: &SqlitePool,
     group_id: i64,
@@ -335,12 +324,10 @@ pub async fn get_group_name_by_id(
 }
 
 
-=======
->>>>>>> origin/backend
-pub async fn get_user_groups(username: &str, db: &sqlx::SqlitePool) -> Result<Vec<String>, sqlx::Error> {
+pub async fn get_user_groups(username: &str, db: &sqlx::SqlitePool) -> Result<Vec<(i64, String)>, sqlx::Error> {
     let rows = sqlx::query(
         r#"
-        SELECT g.nome
+        SELECT g.id, g.nome
         FROM gruppi g
         INNER JOIN utenti_gruppi ug ON g.id = ug.gruppo_id
         INNER JOIN utenti u ON ug.utente_id = u.id
@@ -351,10 +338,130 @@ pub async fn get_user_groups(username: &str, db: &sqlx::SqlitePool) -> Result<Ve
     .fetch_all(&*db)
     .await?;
 
-    let group_names = rows
+    let groups = rows
         .into_iter()
-        .filter_map(|row| row.try_get::<String, _>("nome").ok())
+        .filter_map(|row| {
+            let id = row.try_get::<i64, _>("id").ok()?;
+            let nome = row.try_get::<String, _>("nome").ok()?;
+            Some((id, nome))
+        })
         .collect();
 
-    Ok(group_names)
+    Ok(groups)
+}
+
+// --- INVITI ---
+
+// Crea la tabella inviti (da eseguire in fase di setup DB)
+pub async fn create_inviti_table(pool: &SqlitePool) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        CREATE TABLE IF NOT EXISTS inviti (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id_utente_invitante INTEGER NOT NULL,
+            id_utente_invitato INTEGER NOT NULL,
+            id_gruppo INTEGER NOT NULL,
+            accettato BOOLEAN NOT NULL DEFAULT 0,
+            FOREIGN KEY (id_utente_invitante) REFERENCES utenti(id),
+            FOREIGN KEY (id_utente_invitato) REFERENCES utenti(id),
+            FOREIGN KEY (id_gruppo) REFERENCES gruppi(id) ON DELETE CASCADE
+        )
+        "#
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+// Inserisce un nuovo invito
+pub async fn inserisci_invito(
+    pool: &SqlitePool,
+    id_utente_invitante: i64,
+    id_utente_invitato: i64,
+    id_gruppo: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO inviti (id_utente_invitante, id_utente_invitato, id_gruppo, accettato) VALUES (?, ?, ?, 0)"
+    )
+    .bind(id_utente_invitante)
+    .bind(id_utente_invitato)
+    .bind(id_gruppo)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+// Controlla se esiste già un invito pending per quell'utente e gruppo
+pub async fn invito_pendente(
+    pool: &SqlitePool,
+    id_utente_invitato: i64,
+    id_gruppo: i64,
+) -> Result<bool, sqlx::Error> {
+    let exists: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM inviti WHERE id_utente_invitato = ? AND id_gruppo = ? AND accettato = 0"
+    )
+    .bind(id_utente_invitato)
+    .bind(id_gruppo)
+    .fetch_optional(pool)
+    .await?;
+    Ok(exists.is_some())
+}
+
+// Accetta un invito (setta accettato=true)
+pub async fn accetta_invito(
+    pool: &SqlitePool,
+    id_utente_invitato: i64,
+    id_gruppo: i64,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        "UPDATE inviti SET accettato = 1 WHERE id_utente_invitato = ? AND id_gruppo = ? AND accettato = 0"
+    )
+    .bind(id_utente_invitato)
+    .bind(id_gruppo)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected() > 0)
+}
+
+// Verifica se l'utente è già membro del gruppo
+pub async fn utente_in_gruppo(
+    pool: &SqlitePool,
+    id_utente: i64,
+    id_gruppo: i64,
+) -> Result<bool, sqlx::Error> {
+    let exists: Option<i64> = sqlx::query_scalar(
+        "SELECT 1 FROM utenti_gruppi WHERE utente_id = ? AND gruppo_id = ?"
+    )
+    .bind(id_utente)
+    .bind(id_gruppo)
+    .fetch_optional(pool)
+    .await?;
+    Ok(exists.is_some())
+}
+
+pub async fn get_pending_invites(pool: &SqlitePool, id_utente_invitato: i64) -> Result<Vec<(i64, String, i64, String)>, sqlx::Error> {
+    let rows = sqlx::query(
+        r#"
+        SELECT i.id_utente_invitante, u.username as owner_username, i.id_gruppo, g.nome as group_name
+        FROM inviti i
+        INNER JOIN utenti u ON i.id_utente_invitante = u.id
+        INNER JOIN gruppi g ON i.id_gruppo = g.id
+        WHERE i.id_utente_invitato = ? AND i.accettato = 0
+        "#
+    )
+    .bind(id_utente_invitato)
+    .fetch_all(pool)
+    .await?;
+
+    let invites = rows
+        .into_iter()
+        .filter_map(|row| {
+            let owner_id = row.try_get::<i64, _>("id_utente_invitante").ok()?;
+            let owner_username = row.try_get::<String, _>("owner_username").ok()?;
+            let group_id = row.try_get::<i64, _>("id_gruppo").ok()?;
+            let group_name = row.try_get::<String, _>("group_name").ok()?;
+            Some((owner_id, owner_username, group_id, group_name))
+        })
+        .collect();
+    Ok(invites)
 }

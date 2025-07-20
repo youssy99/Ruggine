@@ -1,4 +1,4 @@
-use crate::database::{crea_gruppo, aggiungi_utente_al_gruppo, get_group_name_by_id};
+use crate::database::{crea_gruppo, aggiungi_utente_al_gruppo, get_group_name_by_id, inserisci_invito, invito_pendente, utente_in_gruppo, accetta_invito};
 use ruggine_models::{MessageType, ServerResponse, OutgoingMessage};
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -70,9 +70,37 @@ pub async fn handle_group_message(
                     };
                 }
             };
+
+            // 3. Controlla se l'utente è già nel gruppo
+            if utente_in_gruppo(&pool, invited_user_id, *group_id).await.unwrap_or(false) {
+                return ServerResponse::Error {
+                    code: 409,
+                    error: format!("L'utente '{}' è già membro del gruppo.", username),
+                };
+            }
+
+            // 4. Controlla se esiste già un invito pending
+            if invito_pendente(&pool, invited_user_id, *group_id).await.unwrap_or(false) {
+                return ServerResponse::Error {
+                    code: 409,
+                    error: format!("L'utente '{}' ha già un invito pendente per questo gruppo.", username),
+                };
+            }
+
+            //non controllo invito gia accettato perché cosi se l'utente ha abbandonato il gruppo/è stato rimosso, non si hanno problemi
+
+            // 5. Salva l'invito nel db
+            if let Err(e) = inserisci_invito(&pool, *user_id, invited_user_id, *group_id).await {
+                return ServerResponse::Error {
+                    code: 500,
+                    error: format!("Errore salvataggio invito: {}", e),
+                };
+            }
+
             return ServerResponse::InviteSent {
                 group_name,
                 invited_user_id,
+                invited_username: username.clone(),
             };
         }
         MessageType::JoinGroup { group_id } => {
@@ -92,6 +120,14 @@ pub async fn handle_group_message(
                     };
                 }
             };
+
+            // 1. Controlla che esista un invito pending per questo utente e gruppo
+            if !accetta_invito(&pool, *user_id, *group_id).await.unwrap_or(false) {
+                return ServerResponse::Error {
+                    code: 403,
+                    error: "Non hai un invito valido per questo gruppo o è già stato accettato.".to_string(),
+                };
+            }
 
             match aggiungi_utente_al_gruppo(&pool, &user_id, group_id).await {
                 Ok(true) => ServerResponse::UserAddedToGroup {

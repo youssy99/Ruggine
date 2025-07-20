@@ -46,6 +46,10 @@ async fn main() {
     if let Err(e) = init_db(&db).await {
         panic!("Errore durante l'inizializzazione del database: {}", e);
     }
+    // Crea la tabella inviti (se non esiste)
+    if let Err(e) = database::create_inviti_table(&db).await {
+        panic!("Errore creazione tabella inviti: {}", e);
+    }
 
     let cpu_monitor = CpuMonitor::new(log_file_path);
     tokio::spawn(async move {
