@@ -94,7 +94,7 @@ pub async fn init_db(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     sqlx::query(
         "CREATE TABLE IF NOT EXISTS gruppi (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nome TEXT UNIQUE NOT NULL,
+            nome TEXT NOT NULL,
             creatore_id INTEGER NOT NULL,
             FOREIGN KEY(creatore_id) REFERENCES utenti(id)
         )",
@@ -150,21 +150,12 @@ pub async fn login_utente(pool: &SqlitePool, username: &str, password: &str) -> 
     Ok(res)
 }
 
-/// Crea gruppo e associa il creatore, se non esiste già
+/// Crea gruppo e associa il creatore
 pub async fn crea_gruppo(
     pool: &SqlitePool,
     nome_gruppo: &str,
     creatore_username: &str,
-) -> Result<Option<i64>, sqlx::Error> {
-    // Verifica esistenza
-    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM gruppi WHERE nome = ?")
-        .bind(nome_gruppo)
-        .fetch_one(pool)
-        .await?;
-    if count > 0 {
-        return Ok(None); // esiste già
-    }
-
+) -> Result<i64, sqlx::Error> {
     // Ottieni ID del creatore
     let creatore_id: i64 = sqlx::query_scalar("SELECT id FROM utenti WHERE username = ?")
         .bind(creatore_username)
@@ -179,8 +170,9 @@ pub async fn crea_gruppo(
         .await?;
 
     // Ottieni ID del gruppo appena creato
-    let gruppo_id: i64 = sqlx::query_scalar("SELECT id FROM gruppi WHERE nome = ?")
+    let gruppo_id: i64 = sqlx::query_scalar("SELECT id FROM gruppi WHERE nome = ? AND creatore_id = ? ORDER BY id DESC LIMIT 1")
         .bind(nome_gruppo)
+        .bind(creatore_id)
         .fetch_one(pool)
         .await?;
 
@@ -191,7 +183,7 @@ pub async fn crea_gruppo(
         .execute(pool)
         .await?;
 
-    Ok(Some(gruppo_id))
+    Ok(gruppo_id)
 }
 
 pub async fn aggiungi_utente_al_gruppo(
@@ -211,32 +203,19 @@ pub async fn aggiungi_utente_al_gruppo(
         return Err(anyhow!("Utente '{}' non trovato", user_id));
     }
 
-    // Recupera gruppo_id
-    let gruppo_id: Option<i64> = sqlx::query_scalar(
-        "SELECT id FROM gruppi WHERE id = ?"
-    )
-    .bind(group_id)
-    .fetch_optional(pool)
-    .await?;
-
-    if gruppo_id.is_none() {
-        return Err(anyhow!("Gruppo '{}' non trovato", group_id));
-    }
-
     let utente_id = utente_id.unwrap();
-    let gruppo_id = gruppo_id.unwrap();
 
     // Controlla se la relazione esiste già
     let exists: Option<i64> = sqlx::query_scalar(
         "SELECT 1 FROM utenti_gruppi WHERE utente_id = ? AND gruppo_id = ?"
     )
     .bind(utente_id)
-    .bind(gruppo_id)
+    .bind(group_id)
     .fetch_optional(pool)
     .await?;
 
     if exists.is_some() {
-        // L’utente è già nel gruppo
+        // L'utente è già nel gruppo
         return Ok(false);
     }
 
@@ -245,7 +224,7 @@ pub async fn aggiungi_utente_al_gruppo(
         "INSERT INTO utenti_gruppi (utente_id, gruppo_id) VALUES (?, ?)"
     )
     .bind(utente_id)
-    .bind(gruppo_id)
+    .bind(group_id)
     .execute(pool)
     .await?;
 
@@ -254,15 +233,8 @@ pub async fn aggiungi_utente_al_gruppo(
 
 pub async fn get_group_members(
     pool: &SqlitePool,
-    group_name: &str,
+    group_id: i64,
 ) -> Result<(i64, Vec<(i64, String)>), anyhow::Error> {
-    let group_id_opt: Option<i64> = sqlx::query_scalar("SELECT id FROM gruppi WHERE nome = ?")
-        .bind(group_name)
-        .fetch_optional(pool)
-        .await?;
-
-    let group_id = group_id_opt.ok_or_else(|| anyhow::anyhow!("Gruppo '{}' non trovato", group_name))?;
-
     let rows = sqlx::query(
         r#"
         SELECT utenti.id as user_id, utenti.username
@@ -288,16 +260,9 @@ pub async fn get_group_members(
 
 pub async fn remove_user_from_group(
     pool: &SqlitePool,
-    group_name: &str,
+    group_id: i64,
     user_name: &str,
-) -> Result<(), anyhow::Error> {
-    // Prendi l'id del gruppo
-    let group_id: i64 = sqlx::query_scalar("SELECT id FROM gruppi WHERE nome = ?")
-        .bind(group_name)
-        .fetch_optional(pool)
-        .await?
-        .ok_or_else(|| anyhow::anyhow!("Gruppo '{}' non trovato", group_name))?;
-
+) -> Result<i64, anyhow::Error> {
     // Prendi l'id dell'utente
     let user_id: i64 = sqlx::query_scalar("SELECT id FROM utenti WHERE username = ?")
         .bind(user_name)
@@ -313,27 +278,16 @@ pub async fn remove_user_from_group(
         .await?;
 
     if result.rows_affected() == 0 {
-        return Err(anyhow::anyhow!("L'utente '{}' non è membro del gruppo '{}'", user_name, group_name));
+        return Err(anyhow::anyhow!("L'utente '{}' non è membro del gruppo '{}'", user_name, group_id));
     }
 
-    Ok(())
+    Ok(user_id)
 }
 
-pub async fn delete_group_by_name(
+pub async fn delete_group_by_id(
     db: &sqlx::SqlitePool,
-    group_name: &str,
+    group_id: i64,
 ) -> Result<(), sqlx::Error> {
-    // Prendi l'id del gruppo dato il nome
-    let group_id_row = sqlx::query("SELECT id FROM gruppi WHERE nome = ?")
-        .bind(group_name)
-        .fetch_optional(db)
-        .await?;
-
-    let group_id = match group_id_row {
-        Some(row) => row.try_get::<i64, _>("id")?,
-        None => return Err(sqlx::Error::RowNotFound),
-    };
-
     // Cancella tutte le associazioni utenti-gruppi con questo group_id
     sqlx::query("DELETE FROM utenti_gruppi WHERE gruppo_id = ?")
         .bind(group_id)
@@ -349,33 +303,11 @@ pub async fn delete_group_by_name(
     Ok(())
 }
 
-pub async fn leave_group_by_name(
+pub async fn leave_group_by_id(
     db: &sqlx::SqlitePool,
-    username: &str,
-    group_name: &str,
+    user_id: i64,
+    group_id: i64,
 ) -> Result<(), sqlx::Error> {
-    // Prendi l'id del gruppo dato il nome
-    let group_id_row = sqlx::query("SELECT id FROM gruppi WHERE nome = ?")
-        .bind(group_name)
-        .fetch_optional(db)
-        .await?;
-
-    let group_id = match group_id_row {
-        Some(row) => row.try_get::<i64, _>("id")?,
-        None => return Err(sqlx::Error::RowNotFound),
-    };
-
-    // Prendi l'id utente dato lo username
-    let user_id_row = sqlx::query("SELECT id FROM utenti WHERE username = ?")
-        .bind(username)
-        .fetch_optional(db)
-        .await?;
-
-    let user_id = match user_id_row {
-        Some(row) => row.try_get::<i64, _>("id")?,
-        None => return Err(sqlx::Error::RowNotFound),
-    };
-
     // Cancella la riga di associazione utente-gruppo
     let result = sqlx::query("DELETE FROM utenti_gruppi WHERE gruppo_id = ? AND utente_id = ?")
         .bind(group_id)
@@ -389,4 +321,37 @@ pub async fn leave_group_by_name(
     }
 
     Ok(())
+}
+
+pub async fn get_group_name_by_id(
+    pool: &SqlitePool,
+    group_id: i64,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT nome FROM gruppi WHERE id = ?")
+        .bind(group_id)
+        .fetch_optional(pool)
+        .await
+}
+
+
+pub async fn get_user_groups(username: &str, db: &sqlx::SqlitePool) -> Result<Vec<String>, sqlx::Error> {
+    let rows = sqlx::query(
+        r#"
+        SELECT g.nome
+        FROM gruppi g
+        INNER JOIN utenti_gruppi ug ON g.id = ug.gruppo_id
+        INNER JOIN utenti u ON ug.utente_id = u.id
+        WHERE u.username = ?
+        "#
+    )
+    .bind(username)
+    .fetch_all(&*db)
+    .await?;
+
+    let group_names = rows
+        .into_iter()
+        .filter_map(|row| row.try_get::<String, _>("nome").ok())
+        .collect();
+
+    Ok(group_names)
 }

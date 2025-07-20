@@ -33,62 +33,72 @@ pub async fn start_client() {
         tokio::spawn(read_messages_task(read_raw, tx, write.clone()));
     }
 
-    println!("Vuoi [r]egistrarti o fare [l]ogin?");
-    print!("> ");
-    io::stdout().flush().unwrap();
+    let (username, password) = loop {
+        println!("Vuoi [r]egistrarti o fare [l]ogin?");
+        print!("> ");
+        io::stdout().flush().unwrap();
 
-    let mut scelta = String::new();
-    io::stdin().read_line(&mut scelta).unwrap();
-    let scelta = scelta.trim().to_lowercase();
-
-    let (username, password) = {
-        let mut username = String::new();
-        let mut password = String::new();
+        let mut scelta = String::new();
+        io::stdin().read_line(&mut scelta).unwrap();
+        let scelta = scelta.trim().to_lowercase();
 
         print!("Username: ");
         io::stdout().flush().unwrap();
+        let mut username = String::new();
         io::stdin().read_line(&mut username).unwrap();
+        let username = username.trim().to_string();
 
         print!("Password: ");
         io::stdout().flush().unwrap();
+        let mut password = String::new();
         io::stdin().read_line(&mut password).unwrap();
+        let password = password.trim().to_string();
 
-        (username.trim().to_string(), password.trim().to_string())
-    };
+        let auth_msg = match scelta.as_str() {
+            "r" => MessageType::RegisterRequest {
+                username: username.clone(),
+                password: password.clone(),
+            },
+            _ => MessageType::LoginRequest {
+                id: 0,
+                username: username.clone(),
+                password: password.clone(),
+            },
+        };
 
-    let auth_msg = match scelta.as_str() {
-        "r" => MessageType::Register {
-            username: username.clone(),
-            password: password.clone(),
-        },
-        _ => MessageType::Login {
-            id: 0,
-            username: username.clone(),
-            password: password.clone(),
-        },
-    };
+        let auth_json = serde_json::to_string(&auth_msg).unwrap();
 
-    let auth_json = serde_json::to_string(&auth_msg).unwrap();
-
-    {
-        let mut write_lock = write.lock().await;
-        write_lock
-            .send(Message::Text(auth_json))
-            .await
-            .expect("Errore invio al server");
-    }
-
-    if let Some(resp) = rx.recv().await {
-        match resp {
-            ServerResponse::Error { code: _, error } => {
-                println!("{}", error);
-                return;
-            }
-            _ => {
-                println!("✅ Login/Registrazione completata.");
+        {
+            let mut write_lock = write.lock().await;
+            if let Err(e) = write_lock.send(Message::Text(auth_json)).await {
+                eprintln!("❌ Errore invio al server: {}. Connessione probabilmente chiusa.", e);
+                println!("Termino il programma.");
+                std::process::exit(1);
             }
         }
-    }
+
+        if let Some(resp) = rx.recv().await {
+            match resp {
+                ServerResponse::RegisterResponse { user_id, .. } => {
+                    println!("✅ Registrazione completata con successo! ID utente: {}", user_id);
+                    break (username, password);
+                }
+                ServerResponse::LoginResponse { user_id, .. } => {
+                    println!("✅ Login completato con successo! ID utente: {}", user_id);
+                    break (username, password);
+                }
+                ServerResponse::Error { code: _, error } => {
+                    println!("❌ Errore: {}. Riprova.", error);
+                }
+                _ => {
+                    println!("✅ Operazione completata.");
+                    break (username, password);
+                }
+            }
+        } else {
+            println!("❌ Nessuna risposta dal server, riprova.");
+        }
+    };
 
     let stdin = BufReader::new(tokio::io::stdin());
     let mut lines = stdin.lines();
@@ -98,7 +108,7 @@ pub async fn start_client() {
         println!("1. Crea un gruppo");
         println!("2. Manda un messaggio a un gruppo");
         println!("3. Manda un messaggio a un utente");
-        println!("4. Vedi i membri di un gruppo");
+        println!("4. Visualizza tutti i tuoi gruppi");
         println!("5. Rimuovi un utente da un gruppo");
         println!("6. Cancella un gruppo");
         println!("7. Lascia un gruppo");
@@ -166,10 +176,10 @@ pub async fn start_client() {
                     continue;
                 }
 
-                println!("Inserisci gli ID degli utenti da invitare uno alla volta. Scrivi 'stop' per terminare.");
+                println!("Inserisci gli username degli utenti da invitare uno alla volta. Scrivi 'stop' per terminare.");
 
                 loop {
-                    print!("ID utente da invitare: ");
+                    print!("Username utente da invitare: ");
                     io::stdout().flush().unwrap();
 
                     match lines.next_line().await {
@@ -179,20 +189,18 @@ pub async fn start_client() {
                                 break;
                             }
 
-                            match trimmed.parse::<i64>() {
-                                Ok(user_id) => {
-                                    let invite_msg = MessageType::Invite {
-                                        group_id,
-                                        user_id,
-                                    };
+                            // Usa direttamente lo username invece di chiedere l'ID
+                            let invite_msg = MessageType::Invite {
+                                group_id,
+                                username: trimmed.to_string(),
+                            };
 
-                                    let invite_json = serde_json::to_string(&invite_msg).unwrap();
-                                    let mut write_lock = write.lock().await;
-                                    if let Err(e) = write_lock.send(Message::Text(invite_json)).await {
-                                        eprintln!("Errore invio invito: {}", e);
-                                    }
-                                }
-                                Err(_) => println!("ID non valido, inserisci un numero o 'stop'."),
+                            let invite_json = serde_json::to_string(&invite_msg).unwrap();
+                            let mut write_lock = write.lock().await;
+                            if let Err(e) = write_lock.send(Message::Text(invite_json)).await {
+                                eprintln!("Errore invio invito: {}", e);
+                            } else {
+                                println!("Invito inviato a '{}' per il gruppo ID {}", trimmed, group_id);
                             }
                         }
                         _ => println!("Errore durante la lettura, riprova."),
@@ -270,41 +278,32 @@ pub async fn start_client() {
                 }
             }
             "4" => {
-                print!("Nome del gruppo: ");
-                io::stdout().flush().unwrap();
-
-                let group_name = match lines.next_line().await {
-                    Ok(Some(name_str)) => match name_str.trim().parse::<String>() {
-                        Ok(nome) => nome,
-                        Err(_) => {
-                            println!("Nome non valido.");
-                            continue;
-                        }
-                    },
-                    _ => {
-                        println!("Errore durante la lettura.");
-                        continue;
-                    }
+                let msg = MessageType::RequestUserGroups {
+                    username: username.clone(),
                 };
-
-                let msg = MessageType::RequestGroupMembers { group_name };
 
                 let json = serde_json::to_string(&msg).unwrap();
                 let mut write_lock = write.lock().await;
                 if let Err(e) = write_lock.send(Message::Text(json)).await {
-                    eprintln!("Errore invio richiesta membri: {}", e);
+                    eprintln!("Errore invio richiesta gruppi utente: {}", e);
+                } else {
+                    println!("📨 Richiesta dei tuoi gruppi inviata, attendi risposta...");
                 }
-
-                println!("📨 Richiesta inviata, attendi risposta...");
             }
             "5" => {
-            print!("Nome del gruppo: ");
+            print!("ID del gruppo: ");
             io::stdout().flush().unwrap();
 
-            let group_name = match lines.next_line().await {
-                Ok(Some(name)) if !name.trim().is_empty() => name.trim().to_string(),
+            let group_id = match lines.next_line().await {
+                Ok(Some(id_str)) => match id_str.trim().parse::<i64>() {
+                    Ok(id) => id,
+                    Err(_) => {
+                        println!("ID gruppo non valido, riprova.");
+                        continue;
+                    }
+                },
                 _ => {
-                    println!("Nome gruppo non valido, riprova.");
+                    println!("ID gruppo non valido, riprova.");
                     continue;
                 }
             };
@@ -321,7 +320,7 @@ pub async fn start_client() {
             };
 
             let remove_msg = MessageType::RemoveMember {
-                group_name: group_name.clone(),
+                group_id,
                 user_name: user_name.clone(),
             };
 
@@ -330,22 +329,28 @@ pub async fn start_client() {
             if let Err(e) = write_lock.send(Message::Text(json)).await {
                 eprintln!("Errore invio RemoveMember: {}", e);
             } else {
-                println!("Richiesta di rimozione utente '{}' dal gruppo '{}' inviata.", user_name, group_name);
+                println!("Richiesta di rimozione utente '{}' dal gruppo ID {} inviata.", user_name, group_id);
             }
         }
         "6" => {
-            print!("Nome del gruppo da cancellare: ");
+            print!("ID del gruppo da cancellare: ");
             io::stdout().flush().unwrap();
 
-            let group_name = match lines.next_line().await {
-                Ok(Some(name)) if !name.trim().is_empty() => name.trim().to_string(),
+            let group_id = match lines.next_line().await {
+                Ok(Some(id_str)) => match id_str.trim().parse::<i64>() {
+                    Ok(id) => id,
+                    Err(_) => {
+                        println!("ID gruppo non valido.");
+                        continue;
+                    }
+                },
                 _ => {
-                    println!("Nome gruppo non valido.");
+                    println!("ID gruppo non valido.");
                     continue;
                 }
             };
 
-            let msg = MessageType::DeleteGroup { group_name };
+            let msg = MessageType::DeleteGroup { group_id };
 
             let json = serde_json::to_string(&msg).unwrap();
             let mut write_lock = write.lock().await;
@@ -355,20 +360,25 @@ pub async fn start_client() {
             }
         }
         "7" => {
-            print!("Nome del gruppo da lasciare: ");
+            print!("ID del gruppo da lasciare: ");
             io::stdout().flush().unwrap();
 
-            let group_name = match lines.next_line().await {
-                Ok(Some(name)) if !name.trim().is_empty() => name.trim().to_string(),
+            let group_id = match lines.next_line().await {
+                Ok(Some(id_str)) => match id_str.trim().parse::<i64>() {
+                    Ok(id) => id,
+                    Err(_) => {
+                        println!("ID gruppo non valido, riprova.");
+                        continue;
+                    }
+                },
                 _ => {
-                    println!("Nome gruppo non valido, riprova.");
+                    println!("ID gruppo non valido, riprova.");
                     continue;
                 }
             };
 
             let leave_msg = MessageType::LeaveGroup {
-                group_name,
-                username: username.clone(), // se serve passare username
+                group_id,
             };
 
             let json = serde_json::to_string(&leave_msg).unwrap();
@@ -410,7 +420,9 @@ pub async fn read_messages_task(
                     Ok(resp) => match resp {
                         ServerResponse::GroupCreated { .. }
                         | ServerResponse::Error { .. }
-                        | ServerResponse::MessageHistory { .. } => {
+                        | ServerResponse::MessageHistory { .. }
+                        | ServerResponse::RegisterResponse { .. }
+                        | ServerResponse::LoginResponse { .. } => {
                             let _ = tx.send(resp);
                         }
                         ServerResponse::NewMessage { ref message } => {
@@ -419,30 +431,44 @@ pub async fn read_messages_task(
                         }
                         ServerResponse::InviteSent { ref group_name, ref invited_user_id } => {
                             println!(
-                                "\n📨 Invito al gruppo '{}' inviato dall'utente ID {}.",
+                                "\n📨 Invito al gruppo '{}' inviato all'utente ID {}.",
                                 group_name, invited_user_id
                             );
                         }
-                        ServerResponse::InviteReceived { ref owner_id, ref group_name } => {
+                        ServerResponse::InviteReceived { ref owner_id, ref owner_username, ref group_name } => {
                             println!(
-                                "\n📬 Invito ricevuto per il gruppo '{}' da {}. Vuoi unirti? [s/n]",
-                                group_name, owner_id
+                                "\n📬 Invito ricevuto per il gruppo '{}' da {} (ID: {}). Vuoi unirti? [s/n]",
+                                group_name, owner_username, owner_id
                             );
 
                             input_buffer.clear();
                             if stdin.read_line(&mut input_buffer).is_ok() {
                                 if input_buffer.trim().eq_ignore_ascii_case("s") {
-                                    let join_msg = MessageType::JoinGroup {
-                                        group_name: group_name.clone(),
-                                    };
+                                    println!("Inserisci l'ID del gruppo '{}': ", group_name);
+                                    let mut group_id_input = String::new();
+                                    if stdin.read_line(&mut group_id_input).is_ok() {
+                                        let group_id = match group_id_input.trim().parse::<i64>() {
+                                            Ok(id) => id,
+                                            Err(_) => {
+                                                println!("ID gruppo non valido.");
+                                                continue;
+                                            }
+                                        };
+                                        
+                                        let join_msg = MessageType::JoinGroup {
+                                            group_id,
+                                        };
 
-                                    if let Ok(json) = serde_json::to_string(&join_msg) {
-                                        let mut lock = write.lock().await;
-                                        if let Err(e) = lock.send(Message::Text(json)).await {
-                                            eprintln!("❌ Errore nell'invio di JoinGroup: {}", e);
-                                        } else {
-                                            println!("✅ Hai chiesto di unirti al gruppo '{}'", group_name);
+                                                                            if let Ok(json) = serde_json::to_string(&join_msg) {
+                                            let mut lock = write.lock().await;
+                                            if let Err(e) = lock.send(Message::Text(json)).await {
+                                                eprintln!("❌ Errore nell'invio di JoinGroup: {}", e);
+                                            } else {
+                                                println!("✅ Hai chiesto di unirti al gruppo '{}'", group_name);
+                                            }
                                         }
+                                    } else {
+                                        println!("Errore nella lettura dell'ID del gruppo.");
                                     }
                                 } else {
                                     println!("⛔ Invito rifiutato.");
@@ -458,6 +484,28 @@ pub async fn read_messages_task(
                             } else {
                                 for (id, username) in members {
                                     println!("  - [{}] {}", id, username);
+                                }
+                            }
+                        }
+                        ServerResponse::UserAddedToGroup { group_id, group_name, message } => {
+                            println!("\n✅ {} (Gruppo ID: {}, Nome: '{}')", message, group_id, group_name);
+                        }
+                        ServerResponse::UserRemovedFromGroup { group_id, group_name, message } => {
+                            println!("\n❌ {} (Gruppo ID: {}, Nome: '{}')", message, group_id, group_name);
+                        }
+                        ServerResponse::GroupDeleted { group_id, group_name, message } => {
+                            println!("\n🗑️ {} (Gruppo ID: {}, Nome: '{}')", message, group_id, group_name);
+                        }
+                        ServerResponse::GroupLeft { group_id, group_name, message } => {
+                            println!("\n🚪 {} (Gruppo ID: {}, Nome: '{}')", message, group_id, group_name);
+                        }
+                        ServerResponse::UserGroups { groups } => {
+                            println!("\n📚 I tuoi gruppi:");
+                            if groups.is_empty() {
+                                println!("  (nessun gruppo)");
+                            } else {
+                                for group in groups {
+                                    println!("  - {}", group);
                                 }
                             }
                         }
