@@ -232,3 +232,15 @@
 [2025-07-20 10:27:16 UTC] CPU Usage - Processo Server: 0.06%, CPU Totale Sistema: 25.98%, Memoria Server: 10895360 KB
 [2025-07-20 10:29:16 UTC] CPU Usage - Processo Server: 0.04%, CPU Totale Sistema: 11.13%, Memoria Server: 10928128 KB
 [2025-07-20 10:31:16 UTC] CPU Usage - Processo Server: 0.03%, CPU Totale Sistema: 14.33%, Memoria Server: 10928128 KB
+[2025-07-20 10:33:16 UTC] CPU Usage - Processo Server: 0.05%, CPU Totale Sistema: 13.81%, Memoria Server: 10928128 KB
+[2025-07-20 10:34:32 UTC] CPU Usage - Processo Server: 0.30%, CPU Totale Sistema: 17.25%, Memoria Server: 11894784 KB
+[2025-07-20 10:35:58 UTC] CPU Usage - Processo Server: 0.42%, CPU Totale Sistema: 17.26%, Memoria Server: 12042240 KB
+[2025-07-20 10:37:59 UTC] CPU Usage - Processo Server: 0.05%, CPU Totale Sistema: 11.26%, Memoria Server: 13008896 KB
+[2025-07-20 10:39:59 UTC] CPU Usage - Processo Server: 0.03%, CPU Totale Sistema: 16.48%, Memoria Server: 13008896 KB
+[2025-07-20 10:41:59 UTC] CPU Usage - Processo Server: 0.04%, CPU Totale Sistema: 19.63%, Memoria Server: 13025280 KB
+[2025-07-20 10:43:59 UTC] CPU Usage - Processo Server: 0.04%, CPU Totale Sistema: 17.48%, Memoria Server: 13025280 KB
+[2025-07-20 10:45:59 UTC] CPU Usage - Processo Server: 0.03%, CPU Totale Sistema: 14.95%, Memoria Server: 13025280 KB
+[2025-07-20 10:47:59 UTC] CPU Usage - Processo Server: 0.05%, CPU Totale Sistema: 15.33%, Memoria Server: 13025280 KB
+[2025-07-20 10:49:59 UTC] CPU Usage - Processo Server: 0.04%, CPU Totale Sistema: 15.35%, Memoria Server: 13025280 KB
+[2025-07-20 10:51:59 UTC] CPU Usage - Processo Server: 0.04%, CPU Totale Sistema: 14.82%, Memoria Server: 13025280 KB
+[2025-07-20 10:53:59 UTC] CPU Usage - Processo Server: 0.04%, CPU Totale Sistema: 14.71%, Memoria Server: 13025280 KB

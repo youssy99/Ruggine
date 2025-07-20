@@ -462,6 +462,40 @@ async fn handle_connection(
                                     }
                                 }
                             }
+                            MessageType::RegisterRequest { username: u, password: p } => {
+                                match registra_utente(&db, &u, &p).await {
+                                    Ok(id) => {
+                                        id_utente = id;
+                                        users.write().await.insert(
+                                            id_utente,
+                                            (
+                                                UserInfo {
+                                                    id_utente,
+                                                    username: u.clone(),
+                                                },
+                                                tx.clone(),
+                                            ),
+                                        );
+                                        username = Some(u.clone());
+                                        info!("Registrazione riuscita per {}", u);
+
+                                        let response = ServerResponse::RegisterResponse {
+                                            sender_name: "server".to_string(),
+                                            content: "Registrazione riuscita".to_string(),
+                                            user_id: id_utente,
+                                        };
+
+                                        let json = serde_json::to_string(&response).unwrap();
+                                        let mut w = write.lock().await;
+                                        let _ = w.send(Message::Text(json)).await;
+                                    }
+                                    Err(e) => {
+                                        info!("Errore registrazione {}: {}", u, e);
+                                        send_error(write.clone(), "409|Errore: utente già registrato").await;
+                                        return;
+                                    }
+                                }
+                            }
                             _ => {
                                 send_error(write.clone(), "400|Tipo messaggio non gestito").await;
                             }
