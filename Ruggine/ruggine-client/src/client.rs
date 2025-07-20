@@ -425,6 +425,12 @@ pub async fn read_messages_task(
                         | ServerResponse::LoginResponse { .. } => {
                             let _ = tx.send(resp);
                         }
+                        | ServerResponse::RegisterResponse { .. } => {
+                            let _ = tx.send(resp);
+                        }
+                        | ServerResponse::LoginResponse { .. } => {
+                            let _ = tx.send(resp);
+                        }
                         ServerResponse::NewMessage { ref message } => {
                             println!("\n📩 Nuovo messaggio da {}: {}", message.sender_name, message.content);
                             let _ = tx.send(resp);
@@ -523,7 +529,7 @@ pub async fn read_messages_task(
                 break;
             }
             Err(e) => {
-                eprintln!("❗ Errore nella ricezione del messaggio: {}", e);
+                //eprintln!("❗ Errore nella ricezione del messaggio: {}", e);
                 break;
             }
             _ => {}

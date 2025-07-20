@@ -323,6 +323,7 @@ pub async fn leave_group_by_id(
     Ok(())
 }
 
+<<<<<<< HEAD
 pub async fn get_group_name_by_id(
     pool: &SqlitePool,
     group_id: i64,
@@ -334,6 +335,8 @@ pub async fn get_group_name_by_id(
 }
 
 
+=======
+>>>>>>> origin/backend
 pub async fn get_user_groups(username: &str, db: &sqlx::SqlitePool) -> Result<Vec<String>, sqlx::Error> {
     let rows = sqlx::query(
         r#"

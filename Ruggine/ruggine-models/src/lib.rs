@@ -40,6 +40,8 @@ pub enum ServerResponse {
     RegisterResponse { sender_name: String, content: String, user_id: i64 },
     LoginResponse { sender_name: String, content: String, user_id: i64 },
     /// Nuovo messaggio ricevuto (inoltro)
+    RegisterResponse { sender_name: String, content: String, user_id: i64 },
+    LoginResponse { sender_name: String, content: String, user_id: i64 },
     NewMessage { message: OutgoingMessage },
     Error { code: u16, error: String },
     /// Storico messaggi richiesto
