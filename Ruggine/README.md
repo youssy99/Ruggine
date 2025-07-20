@@ -1,6 +1,6 @@
 # Ruggine: App di Chat Testuale
 
-## Funzionalità richieste (da suddividere tra più sviluppatori)
+## Funzionalità richieste  a grandi linee(da suddividere tra più sviluppatori)
 
 ### 1. Server
 - Avvio server WebSocket multipiattaforma (Windows, Linux, MacOS)
