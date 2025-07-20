@@ -193,6 +193,9 @@ async fn handle_connection(
                         } else {
                             // Utente autenticato, gestisce tutti i tipi di messaggi
                             match msg_type {
+                                MessageType::LoginRequest { .. } | MessageType::RegisterRequest { .. } => {
+                                    send_error(write.clone(), "409|Sei già autenticato.").await;
+                                }
                                 MessageType::Text { message } => {
                                     if let Some(ref user) = username {
                                         if let Err(err_msg) = validate_incoming_message(&message) {
