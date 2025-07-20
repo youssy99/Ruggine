@@ -13,7 +13,7 @@ use tokio_tungstenite::tungstenite::protocol::Message as WsMessage;
 use serde_json;
 
 use crate::messages::{validate_incoming_message, validate_get_messages_request, handle_chat_message, handle_get_messages};
-use crate::database::{registra_utente, login_utente, get_group_members, remove_user_from_group, delete_group_by_name, leave_group_by_name};
+use crate::database::{registra_utente, login_utente, get_group_members, remove_user_from_group, delete_group_by_name, leave_group_by_name, get_user_groups};
 use ruggine_models::{
     MessageType, ServerResponse, IncomingMessage, OutgoingMessage, PersistentMessage, GetMessagesRequest,
 };
@@ -113,7 +113,7 @@ async fn handle_connection(
     };
     println!("Ricevuto primo messaggio: {:?}", msg_type);
     match &msg_type {
-        MessageType::Register { username: u, password: p } => {
+        MessageType::RegisterRequest { username: u, password: p } => {
             match registra_utente(&db, u, p).await {
                 Ok(id) => {
                     id_utente = id;
@@ -129,16 +129,13 @@ async fn handle_connection(
                     );
                     username = Some(u.clone());
                     info!("Registrazione riuscita per {}", u);
-                    let response = ServerResponse::NewMessage {
-                        message: OutgoingMessage {
-                            message_id: 0,
-                            sender_id: 0,
-                            sender_name: "server".to_string(),
-                            content: format!("Registrazione riuscita"),
-                            recipient_id: id_utente,
-                            timestamp: chrono::Utc::now().to_rfc3339(),
-                        },
+
+                    let response = ServerResponse::RegisterResponse {
+                        sender_name: "server".to_string(),
+                        content: "Registrazione riuscita".to_string(),
+                        user_id: id_utente,
                     };
+
                     let json = serde_json::to_string(&response).unwrap();
                     let mut w = write.lock().await;
                     let _ = w.send(Message::Text(json)).await;
@@ -150,46 +147,40 @@ async fn handle_connection(
                 }
             }
         }
-        MessageType::Login { id: _, username: u, password: p } => {
-            match login_utente(&db, u, p).await {
-                Ok(Some(id)) => {
-                    id_utente = id;
-                    users.write().await.insert(
-                        id_utente,
-                        (
-                            UserInfo {
-                                id_utente,
-                                username: u.clone(),
-                            },
-                            tx.clone(),
-                        ),
-                    );
-                    username = Some(u.clone());
-                    let response = ServerResponse::NewMessage {
-                        message: OutgoingMessage {
-                            message_id: 0,
-                            sender_id: 0,
-                            sender_name: "server".to_string(),
-                            content: format!("Login riuscito"),
-                            recipient_id: id_utente,
-                            timestamp: chrono::Utc::now().to_rfc3339(),
+        MessageType::LoginRequest { id: _, username: u, password: p } => {
+        match login_utente(&db, u, p).await {
+            Ok(Some(id)) => {
+                id_utente = id;
+                users.write().await.insert(
+                    id_utente,
+                    (
+                        UserInfo {
+                            id_utente,
+                            username: u.clone(),
                         },
-                    };
-                    let json = serde_json::to_string(&response).unwrap();
-                    let mut w = write.lock().await;
-                    let _ = w.send(Message::Text(json)).await;
-                }
-                Ok(None) => {
-                    send_error(write.clone(), "401|Credenziali errate").await;
-                    return;
-                }
-                Err(e) => {
-                    info!("Errore login {}: {}", u, e);
-                    send_error(write.clone(), "500|Errore interno login").await;
-                    return;
-                }
+                        tx.clone(),
+                    ),
+                );
+                username = Some(u.clone());
+
+                let response = ServerResponse::LoginResponse {
+                    sender_name: "server".to_string(),
+                    content: "Login riuscito".to_string(),
+                    user_id: id_utente,
+                };
+                let json = serde_json::to_string(&response).unwrap();
+                let mut w = write.lock().await;
+                let _ = w.send(Message::Text(json)).await;
+            }
+            Ok(None) => {
+                send_error(write.clone(), "401|Credenziali errate").await;
+            }
+            Err(e) => {
+                info!("Errore login {}: {}", u, e);
+                send_error(write.clone(), "500|Errore interno login").await;
             }
         }
+    }
         _ => {
             send_error(
                 write.clone(),
@@ -322,6 +313,21 @@ async fn handle_connection(
                                     send_error(write.clone(), "401|Utente non autenticato").await;
                                 }
                             }
+                            MessageType::RequestUserGroups { username } => {
+                                let groups = get_user_groups(&username, &db).await;
+                                match groups {
+                                    Ok(group_names) => {
+                                        let response = ServerResponse::UserGroups { groups: group_names };
+                                        if let Ok(json) = serde_json::to_string(&response) {
+                                            let mut w = write.lock().await;
+                                            let _ = w.send(Message::Text(json)).await;
+                                        }
+                                    }
+                                    Err(e) => {
+                                        send_error(write.clone(), &format!("500|Errore DB: {}", e)).await;
+                                    }
+                                }
+                            }
                             MessageType::RequestGroupMembers { group_name } => {
                                 if let Some(ref _username_val) = username {
                                     match get_group_members(&db, &group_name).await {
@@ -419,6 +425,40 @@ async fn handle_connection(
                                     }
                                     Err(e) => {
                                         send_error(write.clone(), &format!("500|Errore: {}", e)).await;
+                                    }
+                                }
+                            }
+                            MessageType::LoginRequest { id: _, username: u, password: p } => {
+                                match login_utente(&db, &u, &p).await {
+                                    Ok(Some(id)) => {
+                                        id_utente = id;
+                                        users.write().await.insert(
+                                            id_utente,
+                                            (
+                                                UserInfo {
+                                                    id_utente,
+                                                    username: u.clone(),
+                                                },
+                                                tx.clone(),
+                                            ),
+                                        );
+                                        username = Some(u.clone());
+
+                                        let response = ServerResponse::LoginResponse {
+                                            sender_name: "server".to_string(),
+                                            content: "Login riuscito".to_string(),
+                                            user_id: id_utente,
+                                        };
+                                        let json = serde_json::to_string(&response).unwrap();
+                                        let mut w = write.lock().await;
+                                        let _ = w.send(Message::Text(json)).await;
+                                    }
+                                    Ok(None) => {
+                                        send_error(write.clone(), "401|Credenziali errate").await;
+                                    }
+                                    Err(e) => {
+                                        info!("Errore login {}: {}", u, e);
+                                        send_error(write.clone(), "500|Errore interno login").await;
                                     }
                                 }
                             }

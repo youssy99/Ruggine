@@ -390,3 +390,25 @@ pub async fn leave_group_by_name(
 
     Ok(())
 }
+
+pub async fn get_user_groups(username: &str, db: &sqlx::SqlitePool) -> Result<Vec<String>, sqlx::Error> {
+    let rows = sqlx::query(
+        r#"
+        SELECT g.nome
+        FROM gruppi g
+        INNER JOIN utenti_gruppi ug ON g.id = ug.gruppo_id
+        INNER JOIN utenti u ON ug.utente_id = u.id
+        WHERE u.username = ?
+        "#
+    )
+    .bind(username)
+    .fetch_all(&*db)
+    .await?;
+
+    let group_names = rows
+        .into_iter()
+        .filter_map(|row| row.try_get::<String, _>("nome").ok())
+        .collect();
+
+    Ok(group_names)
+}
