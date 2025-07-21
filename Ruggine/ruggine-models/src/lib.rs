@@ -33,6 +33,7 @@ pub enum MessageType {
     },
     RequestUserGroups,
     RequestPendingInvites,
+    RejectInvite { group_id: i64 },
     // Aggiungi altri tipi secondo necessità
 }
 
@@ -61,6 +62,7 @@ pub enum ServerResponse {
     GroupLeft { group_id: i64, group_name: String, message: String },
     UserGroups { groups: Vec<(i64, String)> },
     PendingInvites { invites: Vec<InviteInfo> },
+    InviteRejected { group_id: i64, group_name: String, message: String },
 }
 
 #[derive(Debug, Serialize, Deserialize)]

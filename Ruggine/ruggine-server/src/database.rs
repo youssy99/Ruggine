@@ -465,3 +465,14 @@ pub async fn get_pending_invites(pool: &SqlitePool, id_utente_invitato: i64) -> 
         .collect();
     Ok(invites)
 }
+
+pub async fn cancella_invito_pendente(pool: &SqlitePool, id_utente_invitato: i64, id_gruppo: i64) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        "DELETE FROM inviti WHERE id_utente_invitato = ? AND id_gruppo = ? AND accettato = 0"
+    )
+    .bind(id_utente_invitato)
+    .bind(id_gruppo)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected() > 0)
+}

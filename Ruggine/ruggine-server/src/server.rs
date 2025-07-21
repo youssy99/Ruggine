@@ -121,6 +121,13 @@ async fn handle_connection(
                                 MessageType::RegisterRequest { username: u, password: p } => {
                                     match registra_utente(&db, u, p).await {
                                         Ok(id) => {
+                                            // Controllo: utente già connesso?
+                                            let users_read = users.read().await;
+                                            if users_read.values().any(|(info, _)| info.username == *u) {
+                                                send_error(write.clone(), "409|Utente già connesso da un'altra sessione").await;
+                                                continue;
+                                            }
+                                            drop(users_read);
                                             id_utente = id;
                                             users.write().await.insert(
                                                 id_utente,
@@ -138,7 +145,6 @@ async fn handle_connection(
                                                 user_id: id_utente,
                                                 username: u.clone(),
                                             };
-
                                             let json = serde_json::to_string(&response).unwrap();
                                             let mut w = write.lock().await;
                                             let _ = w.send(Message::Text(json)).await;
@@ -152,6 +158,13 @@ async fn handle_connection(
                                 MessageType::LoginRequest { username: u, password: p } => {
                                     match login_utente(&db, u, p).await {
                                         Ok(Some(id)) => {
+                                            // Controllo: utente già connesso?
+                                            let users_read = users.read().await;
+                                            if users_read.values().any(|(info, _)| info.username == *u) {
+                                                send_error(write.clone(), "409|Utente già connesso da un'altra sessione").await;
+                                                continue;
+                                            }
+                                            drop(users_read);
                                             id_utente = id;
                                             users.write().await.insert(
                                                 id_utente,
@@ -168,7 +181,6 @@ async fn handle_connection(
                                                 user_id: id_utente,
                                                 username: u.clone(),
                                             };
-
                                             let json = serde_json::to_string(&response).unwrap();
                                             let mut w = write.lock().await;
                                             let _ = w.send(Message::Text(json)).await;
@@ -186,8 +198,7 @@ async fn handle_connection(
                                     send_error(
                                         write.clone(),
                                         "401|Utente non autenticato. Effettua login o registrazione prima di continuare.",
-                                    )
-                                    .await;
+                                    ).await;
                                 }
                             }
                         } else {
@@ -202,9 +213,7 @@ async fn handle_connection(
                                             send_error(write.clone(), &err_msg).await;
                                             continue;
                                         }
-                                        if let Err(err_msg) =
-                                            handle_chat_message(&message, addr, db.clone(), users.clone(), id_utente).await
-                                        {
+                                        if let Err(err_msg) = handle_chat_message(&message, addr, db.clone(), users.clone(), id_utente).await {
                                             send_error(write.clone(), &err_msg).await;
                                         }
                                     } else {
@@ -265,8 +274,8 @@ async fn handle_connection(
                                         println!("Risposta: {:?}", response);
 
                                         // Se è un invito e la risposta include l'id utente invitato, notifichiamolo
-                                        if let MessageType::Invite { username: invited_username, group_id, .. } = &msg_type {
-                                            if let ServerResponse::InviteSent { group_name, invited_user_id, invited_username } = &response {
+                                            if let MessageType::Invite { username: invited_username, group_id, .. } = &msg_type {
+                                                if let ServerResponse::InviteSent { group_name, invited_user_id, invited_username } = &response {
                                                 // Ottieni lo username dell'owner dalla mappa degli utenti connessi
                                                 let users_read = users.read().await;
                                                 let owner_username = match users_read.get(&id_utente) {
@@ -280,7 +289,7 @@ async fn handle_connection(
                                                 let invite_notification = ServerResponse::InviteReceived {
                                                     owner_id: id_utente,
                                                     owner_username: owner_username.clone(),
-                                                    group_id: *group_id,
+                                                        group_id: *group_id,
                                                     group_name: group_name.clone(),
                                                 };
 
@@ -290,16 +299,16 @@ async fn handle_connection(
                                                         if let Err(e) = tx.send(WsMessage::Text(response_json.clone())) {
                                                             eprintln!("Errore invio notifica invito a {}: {}", invited_user_id, e);
                                                         } else {
-                                                            println!("Notifica invito inviata a {} ({}): {}", invited_user_id, invited_username, response_json);
+                                                                println!("Notifica invito inviata a {} ({}): {}", invited_user_id, invited_username, response_json);
+                                                            }
+                                                        } else {
+                                                            println!("Utente invitato {} ({}) non connesso, impossibile inviare notifica", invited_user_id, invited_username);
                                                         }
                                                     } else {
-                                                        println!("Utente invitato {} ({}) non connesso, impossibile inviare notifica", invited_user_id, invited_username);
+                                                        eprintln!("Errore serializzazione notifica invito");
                                                     }
                                                 } else {
-                                                    eprintln!("Errore serializzazione notifica invito");
-                                                }
-                                            } else {
-                                                println!("La risposta non è un InviteSent, nessuna notifica inviata.");
+                                                    println!("La risposta non è un InviteSent, nessuna notifica inviata.");
                                             }
                                         }
 
@@ -500,7 +509,6 @@ async fn handle_connection(
                                                 continue;
                                             }
                                         };
-                                        
                                         match leave_group_by_id(&db, id_utente, group_id).await {
                                             Ok(()) => {
                                                 let response = ServerResponse::GroupLeft {
@@ -508,7 +516,6 @@ async fn handle_connection(
                                                     group_name: group_name.clone(),
                                                     message: format!("Hai abbandonato il gruppo '{}'", group_name),
                                                 };
-
                                                 if let Ok(json) = serde_json::to_string(&response) {
                                                     let mut w = write.lock().await;
                                                     let _ = w.send(Message::Text(json)).await;
@@ -567,6 +574,59 @@ async fn handle_connection(
                                         send_error(write.clone(), "401|Utente non autenticato").await;
                                     }
                                 }
+                                MessageType::RejectInvite { group_id } => {
+                                    if let Some(ref _username_val) = username {
+                                        // 1. Controlla esistenza gruppo
+                                        match crate::database::group_exists(&db, group_id).await {
+                                            Ok(true) => {}
+                                            Ok(false) => {
+                                                send_error(write.clone(), "404|Gruppo non trovato").await;
+                                                continue;
+                                            }
+                                            Err(e) => {
+                                                send_error(write.clone(), &format!("500|Errore verifica gruppo: {}", e)).await;
+                                                continue;
+                                            }
+                                        }
+                                        // 2. Controlla che l'utente non sia già membro
+                                        if crate::database::utente_in_gruppo(&db, id_utente, group_id).await.unwrap_or(false) {
+                                            send_error(write.clone(), "409|Sei già membro del gruppo, non puoi rifiutare l'invito").await;
+                                            continue;
+                                        }
+                                        // 3. Controlla che esista un invito pendente
+                                        if !crate::database::invito_pendente(&db, id_utente, group_id).await.unwrap_or(false) {
+                                            send_error(write.clone(), "404|Nessun invito pendente per questo gruppo").await;
+                                            continue;
+                                        }
+                                        // 4. Cancella l'invito
+                                        match crate::database::cancella_invito_pendente(&db, id_utente, group_id).await {
+                                            Ok(true) => {
+                                                // Recupera il nome del gruppo per la risposta
+                                                let group_name = match crate::database::get_group_name_by_id(&db, group_id).await {
+                                                    Ok(Some(name)) => name,
+                                                    _ => "".to_string(),
+                                                };
+                                                let response = ServerResponse::InviteRejected {
+                                                    group_id,
+                                                    group_name,
+                                                    message: "Invito rifiutato con successo".to_string(),
+                                                };
+                                                if let Ok(json) = serde_json::to_string(&response) {
+                                                    let mut w = write.lock().await;
+                                                    let _ = w.send(Message::Text(json)).await;
+                                                }
+                                            }
+                                            Ok(false) => {
+                                                send_error(write.clone(), "500|Errore nella cancellazione dell'invito").await;
+                                            }
+                                            Err(e) => {
+                                                send_error(write.clone(), &format!("500|Errore DB: {}", e)).await;
+                                            }
+                                        }
+                                    } else {
+                                        send_error(write.clone(), "401|Utente non autenticato").await;
+                                    }
+                                }
                                 _ => {
                                     send_error(write.clone(), "400|Tipo messaggio non gestito").await;
                                 }
@@ -595,7 +655,7 @@ async fn handle_connection(
 
     // Rimuovi utente dalla lista quando si disconnette
     if id_utente != 0 {
-        users.write().await.remove(&id_utente);
+    users.write().await.remove(&id_utente);
         info!("Utente {} disconnesso", id_utente);
     }
 }

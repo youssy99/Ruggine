@@ -8,6 +8,10 @@ use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc};
 
 use ruggine_models::{IncomingMessage, MessageType, ServerResponse};
+use std::sync::atomic::{AtomicBool, Ordering};
+use once_cell::sync::Lazy;
+
+static LOGGED_IN: Lazy<AtomicBool> = Lazy::new(|| AtomicBool::new(false));
 
 #[tokio::main]
 async fn main() {
@@ -80,17 +84,21 @@ pub async fn start_client() {
             match resp {
                 ServerResponse::RegisterResponse { user_id, username } => {
                     println!("Registrazione completata con successo! ID utente: {}, Username: {}", user_id, username);
+                    LOGGED_IN.store(true, Ordering::SeqCst);
                     break (username.clone(), password);
                 }
                 ServerResponse::LoginResponse { user_id, username } => {
                     println!("Login completato con successo! ID utente: {}, Username: {}", user_id, username);
+                    LOGGED_IN.store(true, Ordering::SeqCst);
                     break (username.clone(), password);
                 }
                 ServerResponse::Error { code: _, error } => {
                     println!("❌ Errore: {}. Riprova.", error);
+                    continue;
                 }
                 _ => {
                     println!("✅ Operazione completata.");
+                    LOGGED_IN.store(true, Ordering::SeqCst);
                     break (username, password);
                 }
             }
@@ -114,6 +122,7 @@ pub async fn start_client() {
         println!("8. Esci");
         println!("9. Visualizza i tuoi inviti pendenti");
         println!("10. Unisciti a un gruppo (tramite invito)");
+        println!("11. Rifiuta un invito (tramite ID gruppo)");
         print!("Scegli un'opzione: ");
         io::stdout().flush().unwrap();
 
@@ -417,6 +426,26 @@ pub async fn start_client() {
                     println!("ID gruppo non valido.");
                 }
             }
+            "11" => {
+                print!("Inserisci l'ID del gruppo per cui vuoi rifiutare l'invito: ");
+                io::stdout().flush().unwrap();
+                let group_id = match lines.next_line().await {
+                    Ok(Some(id_str)) => id_str.trim().parse::<i64>().ok(),
+                    _ => None,
+                };
+                if let Some(group_id) = group_id {
+                    let reject_msg = MessageType::RejectInvite { group_id };
+                    let json = serde_json::to_string(&reject_msg).unwrap();
+                    let mut write_lock = write.lock().await;
+                    if let Err(e) = write_lock.send(Message::Text(json)).await {
+                        eprintln!("Errore invio richiesta rifiuto invito: {}", e);
+                    } else {
+                        println!("Richiesta di rifiuto invito per il gruppo {} inviata.", group_id);
+                    }
+                } else {
+                    println!("ID gruppo non valido.");
+                }
+            }
             "8" => {
                 println!("Uscita dal client.");
                 break;
@@ -446,22 +475,24 @@ pub async fn read_messages_task(
             Ok(Message::Text(txt)) => {
                 match serde_json::from_str::<ServerResponse>(&txt) {
                     Ok(resp) => match resp {
+                        // Risposte che sbloccano una richiesta in attesa: invia nel canale
                         ServerResponse::GroupCreated { .. }
-                        | ServerResponse::Error { .. }
-                        | ServerResponse::MessageHistory { .. } => {
+                        | ServerResponse::MessageHistory { .. }
+                        | ServerResponse::RegisterResponse { .. }
+                        | ServerResponse::LoginResponse { .. } => {
                             let _ = tx.send(resp);
                         }
-                        ServerResponse::RegisterResponse { user_id, ref username } => {
-                            println!("Registrazione completata con successo! ID utente: {}, Username: {}", user_id, username);
-                            let _ = tx.send(resp);
+                        // Errori: se non autenticato, invia su tx, altrimenti stampa subito
+                        ServerResponse::Error { code, ref error } => {
+                            if !LOGGED_IN.load(Ordering::SeqCst) {
+                                let _ = tx.send(resp);
+                            } else {
+                                println!("\n❌ Errore dal server (code {}): {}", code, error);
+                            }
                         }
-                        ServerResponse::LoginResponse { user_id, ref username } => {
-                            println!("Login completato con successo! ID utente: {}, Username: {}", user_id, username);
-                            let _ = tx.send(resp);
-                        }
+                        // Notifiche e messaggi che vanno stampati subito
                         ServerResponse::NewMessage { ref message } => {
                             println!("\n📩 Nuovo messaggio da {}: {}", message.sender_name, message.content);
-                            let _ = tx.send(resp);
                         }
                         ServerResponse::InviteSent { ref group_name, ref invited_user_id, ref invited_username } => {
                             println!(
@@ -471,45 +502,10 @@ pub async fn read_messages_task(
                         }
                         ServerResponse::InviteReceived { ref owner_id, ref owner_username, ref group_id, ref group_name } => {
                             println!(
-                                "\n📬 Invito ricevuto per il gruppo '{}' (ID: {}) da {} (ID: {}). Vuoi unirti? [s/n]",
+                                "\n📬 Invito ricevuto per il gruppo '{}' (ID: {}) da {} (ID: {})",
                                 group_name, group_id, owner_username, owner_id
                             );
-
-                            input_buffer.clear();
-                            if stdin.read_line(&mut input_buffer).is_ok() {
-                                if input_buffer.trim().eq_ignore_ascii_case("s") {
-                                    println!("Inserisci l'ID del gruppo '{}' (ID: {}): ", group_name, group_id);
-                                    let mut group_id_input = String::new();
-                                    if stdin.read_line(&mut group_id_input).is_ok() {
-                                        let group_id = match group_id_input.trim().parse::<i64>() {
-                                            Ok(id) => id,
-                                            Err(_) => {
-                                                println!("ID gruppo non valido.");
-                                                continue;
-                                            }
-                                        };
-                                        
-                                        let join_msg = MessageType::JoinGroup {
-                                            group_id,
-                                        };
-
-                                        if let Ok(json) = serde_json::to_string(&join_msg) {
-                                            let mut lock = write.lock().await;
-                                            if let Err(e) = lock.send(Message::Text(json)).await {
-                                                eprintln!("❌ Errore nell'invio di JoinGroup: {}", e);
-                                            } else {
-                                                println!("✅ Hai chiesto di unirti al gruppo '{}'", group_name);
-                                            }
-                                        }
-                                    } else {
-                                        println!("Errore nella lettura dell'ID del gruppo.");
-                                    }
-                                } else {
-                                    println!("⛔ Invito rifiutato.");
-                                }
-                            } else {
-                                println!("Errore nella lettura della risposta.");
-                            }
+                            println!("Accetta dal menu principale.");
                         }
                         ServerResponse::GroupMembers { group_id, members } => {
                             println!("\n👥 Membri del gruppo ID {}:", group_id);
@@ -552,6 +548,9 @@ pub async fn read_messages_task(
                                     println!("  - Da {} (ID: {}) per gruppo '{}' (ID: {})", inv.owner_username, inv.owner_id, inv.group_name, inv.group_id);
                                 }
                             }
+                        }
+                        ServerResponse::InviteRejected { group_id, group_name, message } => {
+                            println!("\n❎ {} (Gruppo ID: {}, Nome: '{}')", message, group_id, group_name);
                         }
                         _ => {
                             println!("📬 Messaggio generico: {:?}", resp);
