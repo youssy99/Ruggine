@@ -490,3 +490,15 @@ pub async fn cancella_invito_pendente(pool: &SqlitePool, id_utente_invitato: i64
     .await?;
     Ok(result.rows_affected() > 0)
 }
+
+pub async fn get_all_users(pool: &SqlitePool, exclude_id: i64) -> Result<Vec<(i64, String)>, sqlx::Error> {
+    let rows = sqlx::query("SELECT id, username FROM utenti WHERE id != ?")
+        .bind(exclude_id)
+        .fetch_all(pool)
+        .await?;
+    Ok(rows.into_iter().filter_map(|row| {
+        let id = row.try_get::<i64, _>("id").ok()?;
+        let username = row.try_get::<String, _>("username").ok()?;
+        Some((id, username))
+    }).collect())
+}

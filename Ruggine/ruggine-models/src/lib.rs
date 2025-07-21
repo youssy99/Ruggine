@@ -34,6 +34,7 @@ pub enum MessageType {
     RequestUserGroups,
     RequestPendingInvites,
     RejectInvite { group_id: i64 },
+    RequestAllUsers, 
     // Aggiungi altri tipi secondo necessità
 }
 
@@ -44,25 +45,26 @@ pub enum ServerResponse {
 
     RegisterResponse { user_id: i64, username: String },
     LoginResponse { user_id: i64, username: String },
-    NewMessage { message: OutgoingMessage },
+    NewMessage { message: OutgoingMessage }, //real time agli utenti connessi
     Error { code: u16, error: String },
     /// Storico messaggi richiesto
     MessageHistory { messages: Vec<OutgoingMessage> },
     GroupCreated { group_id: i64 },
-    InviteSent { invited_user_id: i64, invited_username: String, group_name: String },
-    InviteReceived { owner_id: i64, owner_username: String, group_id: i64, group_name: String },
+    InviteSent { invited_user_id: i64, invited_username: String, group_name: String }, //a chi ha invitato
+    InviteReceived { owner_id: i64, owner_username: String, group_id: i64, group_name: String }, //a chi è stato invitato real time se connesso
     GroupMembers { group_id: i64, members: Vec<(i64, String)> },
-    /// Notifica che l'utente è stato aggiunto al gruppo
+    /// Notifica che l'utente si è aggiunto al gruppo
     UserAddedToGroup { group_id: i64, group_name: String, message: String },
     /// Notifica che l'utente è stato rimosso dal gruppo (a chi lo ha eliminato e real time all'utente eliminato)
     UserRemovedFromGroup { group_id: i64, group_name: String, message: String },
-    /// Notifica che il gruppo è stato cancellato (a tutti i membri del gruppo)
+    /// Notifica che il gruppo è stato cancellato a chi ha cancellato e real time agli utenti connessi
     GroupDeleted { group_id: i64, group_name: String, message: String },
     /// Notifica che l'utente ha abbandonato il gruppo solo a utente stesso
     GroupLeft { group_id: i64, group_name: String, message: String },
     UserGroups { groups: Vec<(i64, String)> },
     PendingInvites { invites: Vec<InviteInfo> },
     InviteRejected { group_id: i64, group_name: String, message: String },
+    AllUsers { users: Vec<(i64, String)> }, //tranne l'utente stesso
 }
 
 #[derive(Debug, Serialize, Deserialize)]

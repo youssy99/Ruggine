@@ -292,9 +292,9 @@ async fn handle_connection(
                                         let response = handle_group_message(&msg_type, &id_utente, db.clone()).await;
                                         println!("Risposta: {:?}", response);
 
-                                        // Se è un invito e la risposta include l'id utente invitato, notifichiamolo
-                                            if let MessageType::Invite { username: invited_username, group_id, .. } = &msg_type {
-                                                if let ServerResponse::InviteSent { group_name, invited_user_id, invited_username } = &response {
+                                        
+                                        if let MessageType::Invite { username: invited_username, group_id, .. } = &msg_type {
+                                            if let ServerResponse::InviteSent { group_name, invited_user_id, invited_username } = &response {
                                                 // Ottieni lo username dell'owner dalla mappa degli utenti connessi
                                                 let users_read = users.read().await;
                                                 let owner_username = match users_read.get(&id_utente) {
@@ -318,16 +318,16 @@ async fn handle_connection(
                                                         if let Err(e) = tx.send(WsMessage::Text(response_json.clone())) {
                                                             eprintln!("Errore invio notifica invito a {}: {}", invited_user_id, e);
                                                         } else {
-                                                                println!("Notifica invito inviata a {} ({}): {}", invited_user_id, invited_username, response_json);
-                                                            }
-                                                        } else {
-                                                            println!("Utente invitato {} ({}) non connesso, impossibile inviare notifica", invited_user_id, invited_username);
+                                                            println!("Notifica invito inviata a {} ({}): {}", invited_user_id, invited_username, response_json);
                                                         }
                                                     } else {
-                                                        eprintln!("Errore serializzazione notifica invito");
+                                                        println!("Utente invitato {} ({}) non connesso, impossibile inviare notifica", invited_user_id, invited_username);
                                                     }
                                                 } else {
-                                                    println!("La risposta non è un InviteSent, nessuna notifica inviata.");
+                                                    eprintln!("Errore serializzazione notifica invito");
+                                                }
+                                            } else {
+                                                println!("La risposta non è un InviteSent, nessuna notifica inviata.");
                                             }
                                         }
 
@@ -649,6 +649,24 @@ async fn handle_connection(
                                             }
                                             Ok(false) => {
                                                 send_error(write.clone(), "500|Errore nella cancellazione dell'invito").await;
+                                            }
+                                            Err(e) => {
+                                                send_error(write.clone(), &format!("500|Errore DB: {}", e)).await;
+                                            }
+                                        }
+                                    } else {
+                                        send_error(write.clone(), "401|Utente non autenticato").await;
+                                    }
+                                }
+                                MessageType::RequestAllUsers => {
+                                    if let Some(ref _username_val) = username {
+                                        match crate::database::get_all_users(&db, id_utente).await {
+                                            Ok(users) => {
+                                                let response = ServerResponse::AllUsers { users };
+                                                if let Ok(json) = serde_json::to_string(&response) {
+                                                    let mut w = write.lock().await;
+                                                    let _ = w.send(Message::Text(json)).await;
+                                                }
                                             }
                                             Err(e) => {
                                                 send_error(write.clone(), &format!("500|Errore DB: {}", e)).await;

@@ -123,6 +123,7 @@ pub async fn start_client() {
         println!("9. Visualizza i tuoi inviti pendenti");
         println!("10. Unisciti a un gruppo (tramite invito)");
         println!("11. Rifiuta un invito (tramite ID gruppo)");
+        println!("12. Visualizza tutti gli utenti (escluso te stesso)");
         print!("Scegli un'opzione: ");
         io::stdout().flush().unwrap();
 
@@ -446,6 +447,16 @@ pub async fn start_client() {
                     println!("ID gruppo non valido.");
                 }
             }
+            "12" => {
+                let msg = MessageType::RequestAllUsers;
+                let json = serde_json::to_string(&msg).unwrap();
+                let mut write_lock = write.lock().await;
+                if let Err(e) = write_lock.send(Message::Text(json)).await {
+                    eprintln!("Errore invio richiesta utenti: {}", e);
+                } else {
+                    println!("Richiesta utenti inviata, attendi risposta...");
+                }
+            }
             "8" => {
                 println!("Uscita dal client.");
                 break;
@@ -551,6 +562,16 @@ pub async fn read_messages_task(
                         }
                         ServerResponse::InviteRejected { group_id, group_name, message } => {
                             println!("\n❎ {} (Gruppo ID: {}, Nome: '{}')", message, group_id, group_name);
+                        }
+                        ServerResponse::AllUsers { users } => {
+                            println!("\n👤 Lista utenti:");
+                            if users.is_empty() {
+                                println!("  (nessun altro utente)");
+                            } else {
+                                for (id, username) in users {
+                                    println!("  - [{}] {}", id, username);
+                                }
+                            }
                         }
                         _ => {
                             println!("📬 Messaggio generico: {:?}", resp);
