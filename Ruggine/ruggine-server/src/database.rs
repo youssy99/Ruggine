@@ -118,12 +118,26 @@ pub async fn group_exists(pool: &SqlitePool, group_id: i64) -> Result<bool, sqlx
 }
 
 /// Registra un nuovo utente
-pub async fn registra_utente(pool: &SqlitePool, username: &str, password: &str) -> Result<i64, sqlx::Error> {
+pub async fn registra_utente(pool: &SqlitePool, username: &str, password: &str) -> Result<i64, String> {
+    // 1. Controllo esistenza username
+    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM utenti WHERE username = ?")
+        .bind(username)
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| format!("500|Errore DB: {}", e))?;
+
+    if exists.is_some() {
+        return Err("409|Errore: utente già registrato".to_string());
+    }
+
+    // 2. Inserimento
     let rec = sqlx::query("INSERT INTO utenti (username, password) VALUES (?, ?)")
         .bind(username)
         .bind(password)
         .execute(pool)
-        .await?;
+        .await
+        .map_err(|e| format!("500|Errore interno registrazione: {}", e))?;
+
     Ok(rec.last_insert_rowid())
 }
 

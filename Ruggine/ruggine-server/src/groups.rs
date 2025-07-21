@@ -29,6 +29,12 @@ pub async fn handle_group_message(
 ) -> ServerResponse {
     match msg {
         MessageType::Invite { username, group_id } => {
+            if username.trim().is_empty() {
+                return ServerResponse::Error {
+                    code: 400,
+                    error: "Il nome utente da invitare non può essere vuoto".to_string(),
+                };
+            }
             info!("[groups] Invito utente '{}' al gruppo '{}'", username, group_id);
 
             // 1. Recupera ID utente dato lo username

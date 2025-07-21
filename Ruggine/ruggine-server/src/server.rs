@@ -119,6 +119,14 @@ async fn handle_connection(
                         if username.is_none() {
                             match &msg_type {
                                 MessageType::RegisterRequest { username: u, password: p } => {
+                                    if u.trim().is_empty() {
+                                        send_error(write.clone(), "400|Lo username non può essere vuoto").await;
+                                        continue;
+                                    }
+                                    if p.trim().is_empty() {
+                                        send_error(write.clone(), "400|La password non può essere vuota").await;
+                                        continue;
+                                    }
                                     match registra_utente(&db, u, p).await {
                                         Ok(id) => {
                                             // Controllo: utente già connesso?
@@ -149,13 +157,20 @@ async fn handle_connection(
                                             let mut w = write.lock().await;
                                             let _ = w.send(Message::Text(json)).await;
                                         }
-                                        Err(e) => {
-                                            info!("Errore registrazione {}: {}", u, e);
-                                            send_error(write.clone(), "409|Errore: utente già registrato").await;
+                                        Err(err_msg) => {
+                                            send_error(write.clone(), &err_msg).await;
                                         }
                                     }
                                 }
                                 MessageType::LoginRequest { username: u, password: p } => {
+                                    if u.trim().is_empty() {
+                                        send_error(write.clone(), "400|Lo username non può essere vuoto").await;
+                                        continue;
+                                    }
+                                    if p.trim().is_empty() {
+                                        send_error(write.clone(), "400|La password non può essere vuota").await;
+                                        continue;
+                                    }
                                     match login_utente(&db, u, p).await {
                                         Ok(Some(id)) => {
                                             // Controllo: utente già connesso?
@@ -242,6 +257,10 @@ async fn handle_connection(
                                     }
                                 }
                                 MessageType::CreateGroup { group_name } => {
+                                    if group_name.trim().is_empty() {
+                                        send_error(write.clone(), "400|Il nome del gruppo non può essere vuoto").await;
+                                        continue;
+                                    }
                                     if let Some(ref user) = username {
                                         let response = handle_create_group(&group_name, user.as_str(), db.clone()).await;
                                         match response {
@@ -362,6 +381,10 @@ async fn handle_connection(
                                     }
                                 }
                                 MessageType::RemoveMember { group_id, user_name } => {
+                                    if user_name.trim().is_empty() {
+                                        send_error(write.clone(), "400|Il nome utente da rimuovere non può essere vuoto").await;
+                                        continue;
+                                    }
                                     if let Some(ref _username_val) = username {
                                         // Ottieni il nome del gruppo per il messaggio
                                         let group_name = match get_group_name_by_id(&db, group_id).await {
@@ -383,20 +406,17 @@ async fn handle_connection(
                                                     group_name: group_name.clone(),
                                                     message: format!("Utente '{}' rimosso dal gruppo '{}'", user_name, group_name),
                                                 };
-                                                
                                                 // Risposta al mittente (chi ha fatto la rimozione)
                                                 if let Ok(json) = serde_json::to_string(&response) {
                                                     let mut w = write.lock().await;
                                                     let _ = w.send(Message::Text(json)).await;
                                                 }
-                                                
                                                 // Notifica real-time all'utente rimosso
                                                 let notification_to_removed_user = ServerResponse::UserRemovedFromGroup {
                                                     group_id,
                                                     group_name: group_name.clone(),
                                                     message: format!("Sei stato rimosso dal gruppo '{}'", group_name),
                                                 };
-                                                
                                                 if let Ok(notification_json) = serde_json::to_string(&notification_to_removed_user) {
                                                     let users_read = users.read().await;
                                                     if let Some((_info, tx)) = users_read.get(&removed_user_id) {
@@ -413,7 +433,14 @@ async fn handle_connection(
                                                 }
                                             }
                                             Err(e) => {
-                                                send_error(write.clone(), &format!("500|Errore: {}", e)).await;
+                                                let msg = e.to_string();
+                                                if msg.contains("non trovato") {
+                                                    send_error(write.clone(), &format!("404|{}", msg)).await;
+                                                } else if msg.contains("non è membro del gruppo") {
+                                                    send_error(write.clone(), &format!("409|{}", msg)).await;
+                                                } else {
+                                                    send_error(write.clone(), &format!("500|Errore: {}", msg)).await;
+                                                }
                                             }
                                         }
                                     } else {
@@ -522,7 +549,11 @@ async fn handle_connection(
                                                 }
                                             }
                                             Err(e) => {
-                                                send_error(write.clone(), &format!("500|Errore: {}", e)).await;
+                                                if let sqlx::Error::RowNotFound = e {
+                                                    send_error(write.clone(), "409|Non sei membro del gruppo").await;
+                                                } else {
+                                                    send_error(write.clone(), &format!("500|Errore: {}", e)).await;
+                                                }
                                             }
                                         }
                                     } else {
@@ -589,12 +620,12 @@ async fn handle_connection(
                                             }
                                         }
                                         // 2. Controlla che l'utente non sia già membro
-                                        if crate::database::utente_in_gruppo(&db, id_utente, group_id).await.unwrap_or(false) {
+                                        if crate::database::utente_in_gruppo(&db, id_utente, group_id).await.unwrap_or(false) { //Se c'è un errore, assumo che non sia nel gruppo
                                             send_error(write.clone(), "409|Sei già membro del gruppo, non puoi rifiutare l'invito").await;
                                             continue;
                                         }
                                         // 3. Controlla che esista un invito pendente
-                                        if !crate::database::invito_pendente(&db, id_utente, group_id).await.unwrap_or(false) {
+                                        if !crate::database::invito_pendente(&db, id_utente, group_id).await.unwrap_or(false) { //Se c'è un errore, assumo che non ci sia invito pendente
                                             send_error(write.clone(), "404|Nessun invito pendente per questo gruppo").await;
                                             continue;
                                         }

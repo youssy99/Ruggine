@@ -87,6 +87,12 @@ pub async fn handle_chat_message(
             return Err("500|Utente non trovato in users map".to_string());
         }
     };
+    // Controllo: non puoi mandare un messaggio a te stesso
+    if let Some(recipient_id) = message.recipient_id {
+        if recipient_id == sender_info.id_utente {
+            return Err("400|Non puoi mandare un messaggio a te stesso".to_string());
+        }
+    }
     // Validazione esistenza destinatario/gruppo
     if let Some(group_id) = message.group_id {
         let exists = crate::database::group_exists(&db, group_id).await.map_err(|e| format!("500|Errore verifica gruppo: {}", e))?;
