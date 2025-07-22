@@ -4,6 +4,7 @@ use anyhow::{Result, anyhow};
 use sqlx::QueryBuilder;
 use ruggine_models::PersistentMessage;
 use ruggine_models::GetMessagesRequest;
+use ruggine_models::UserGroupInfo;
 
 //i parametri None diventano NULL nel database
 pub async fn save_message(pool: &SqlitePool, msg: &PersistentMessage) -> Result<i64, sqlx::Error> {
@@ -194,45 +195,15 @@ pub async fn aggiungi_utente_al_gruppo(
     pool: &SqlitePool,
     user_id: &i64,
     group_id: &i64,
-) -> Result<bool> {
-    // Recupera utente_id
-    let utente_id: Option<i64> = sqlx::query_scalar(
-        "SELECT id FROM utenti WHERE id = ?"
-    )
-    .bind(user_id)
-    .fetch_optional(pool)
-    .await?;
-
-    if utente_id.is_none() {
-        return Err(anyhow!("Utente '{}' non trovato", user_id));
-    }
-
-    let utente_id = utente_id.unwrap();
-
-    // Controlla se la relazione esiste già
-    let exists: Option<i64> = sqlx::query_scalar(
-        "SELECT 1 FROM utenti_gruppi WHERE utente_id = ? AND gruppo_id = ?"
-    )
-    .bind(utente_id)
-    .bind(group_id)
-    .fetch_optional(pool)
-    .await?;
-
-    if exists.is_some() {
-        // L'utente è già nel gruppo
-        return Ok(false);
-    }
-
-    // Inserisci relazione
+) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO utenti_gruppi (utente_id, gruppo_id) VALUES (?, ?)"
     )
-    .bind(utente_id)
+    .bind(user_id)
     .bind(group_id)
     .execute(pool)
     .await?;
-
-    Ok(true)
+    Ok(())
 }
 
 pub async fn get_group_members(
@@ -337,14 +308,22 @@ pub async fn get_group_name_by_id(
         .await
 }
 
+pub async fn get_group_owner(pool: &SqlitePool, group_id: i64) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT creatore_id FROM gruppi WHERE id = ?")
+        .bind(group_id)
+        .fetch_one(pool)
+        .await
+}
 
-pub async fn get_user_groups(username: &str, db: &sqlx::SqlitePool) -> Result<Vec<(i64, String)>, sqlx::Error> {
+
+pub async fn get_user_groups(username: &str, db: &sqlx::SqlitePool) -> Result<Vec<UserGroupInfo>, sqlx::Error> {
     let rows = sqlx::query(
         r#"
-        SELECT g.id, g.nome
+        SELECT g.id, g.nome, g.creatore_id, u2.username as owner_name
         FROM gruppi g
         INNER JOIN utenti_gruppi ug ON g.id = ug.gruppo_id
         INNER JOIN utenti u ON ug.utente_id = u.id
+        INNER JOIN utenti u2 ON g.creatore_id = u2.id
         WHERE u.username = ?
         "#
     )
@@ -355,9 +334,16 @@ pub async fn get_user_groups(username: &str, db: &sqlx::SqlitePool) -> Result<Ve
     let groups = rows
         .into_iter()
         .filter_map(|row| {
-            let id = row.try_get::<i64, _>("id").ok()?;
-            let nome = row.try_get::<String, _>("nome").ok()?;
-            Some((id, nome))
+            let group_id = row.try_get::<i64, _>("id").ok()?;
+            let group_name = row.try_get::<String, _>("nome").ok()?;
+            let owner_id = row.try_get::<i64, _>("creatore_id").ok()?;
+            let owner_name = row.try_get::<String, _>("owner_name").ok()?;
+            Some(UserGroupInfo {
+                group_id,
+                group_name,
+                owner_id,
+                owner_name,
+            })
         })
         .collect();
 

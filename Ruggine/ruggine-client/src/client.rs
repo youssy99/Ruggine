@@ -545,8 +545,8 @@ pub async fn read_messages_task(
                             if groups.is_empty() {
                                 println!("  (nessun gruppo)");
                             } else {
-                                for (id, name) in groups {
-                                    println!("  - [{}] {}", id, name);
+                                for g in groups {
+                                    println!("  - [{}] {} (proprietario: [{}] {})", g.group_id, g.group_name, g.owner_id, g.owner_name);
                                 }
                             }
                         }
