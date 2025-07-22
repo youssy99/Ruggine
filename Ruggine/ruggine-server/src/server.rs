@@ -14,7 +14,7 @@ use tokio_tungstenite::tungstenite::protocol::Message as WsMessage;
 
 use crate::database::{
     delete_group_by_id, get_group_members, get_group_name_by_id, get_user_groups,
-    leave_group_by_id, list_chats_by_user_id, login_utente, registra_utente,
+    leave_group_by_id, login_utente, registra_utente,
     remove_user_from_group,
 };
 use crate::groups::{handle_create_group, handle_group_message};
@@ -952,28 +952,6 @@ async fn handle_connection(
                                         match crate::database::get_all_users(&db, id_utente).await {
                                             Ok(users) => {
                                                 let response = ServerResponse::AllUsers { users };
-                                                if let Ok(json) = serde_json::to_string(&response) {
-                                                    let mut w = write.lock().await;
-                                                    let _ = w.send(Message::Text(json)).await;
-                                                }
-                                            }
-                                            Err(e) => {
-                                                send_error(
-                                                    write.clone(),
-                                                    &format!("500|Errore DB: {}", e),
-                                                )
-                                                .await;
-                                            }
-                                        }
-                                    } else {
-                                        send_error(write.clone(), "401|Utente non autenticato")
-                                            .await;
-                                    }
-                                }
-                                MessageType::RequestChats { user_id } => {
-                                    if let Some(_) = username {
-                                        match list_chats_by_user_id(user_id, &db).await {
-                                            Ok(response) => {
                                                 if let Ok(json) = serde_json::to_string(&response) {
                                                     let mut w = write.lock().await;
                                                     let _ = w.send(Message::Text(json)).await;

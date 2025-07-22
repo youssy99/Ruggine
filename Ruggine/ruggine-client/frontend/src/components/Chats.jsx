@@ -7,20 +7,18 @@ function Chats({ userId, username }) {
 
     useEffect(() => {
         const loadChats = async () => {
-            console.log(userId);
             if (!userId) return;
 
             try {
-                const response = await API.listAllChats(userId);
-                console.log('Chats response:', response);
-
-                if (response.type === 'Error') {
-                    console.error('Errore:', response.error);
-                    setChats([]);
-                } else if (response.type === 'ListChats' && Array.isArray(response.chats)) {
-                    setChats(response.chats);
+                const response = await API.listAllUsersExcept(userId);
+                if (response.type === "AllUsers") {
+                    const users = response.users.map(([id, username]) => ({
+                        id,
+                        username
+                    }));
+                    setChats(users);
                 } else {
-                    console.warn('Risposta inattesa:', response);
+                    console.error("Risposta inattesa:", response);
                     setChats([]);
                 }
             } catch (err) {
@@ -31,6 +29,7 @@ function Chats({ userId, username }) {
 
         loadChats();
     }, [userId]);
+
 
     return (
         <Container>
@@ -60,7 +59,7 @@ function ChatTable({ chats }) {
 function ChatRow({ chat }) {
     return (
         <tr>
-            <td>{chat.username}</td>
+            <td><Link>{chat.username}</Link></td>
         </tr>
     );
 }

@@ -2,7 +2,7 @@ use sqlx::{SqlitePool, Row};
 use sqlx::sqlite::SqliteQueryResult;
 use anyhow::{Result, anyhow};
 use sqlx::{QueryBuilder};
-use ruggine_models::{PersistentMessage, GetMessagesRequest, ChatEntry, ServerResponse};
+use ruggine_models::{PersistentMessage, GetMessagesRequest, ServerResponse};
 
 //i parametri None diventano NULL nel database
 pub async fn save_message(pool: &SqlitePool, msg: &PersistentMessage) -> Result<i64, sqlx::Error> {
@@ -503,54 +503,4 @@ pub async fn get_all_users(pool: &SqlitePool, exclude_id: i64) -> Result<Vec<(i6
         let username = row.try_get::<String, _>("username").ok()?;
         Some((id, username))
     }).collect())
-}
-
-pub async fn list_chats_by_user_id(user_id: i64, pool: &SqlitePool) -> Result<ServerResponse> {
-    let mut chats = Vec::new();
-
-    // Gruppi in cui è membro
-    let group_rows = sqlx::query(
-        r#"
-        SELECT g.id, g.nome
-        FROM gruppi g
-        JOIN utenti_gruppi ug ON g.id = ug.gruppo_id
-        WHERE ug.utente_id = ?
-        "#
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
-
-    for row in group_rows {
-        let group_id: i64 = row.get("id");
-        let group_name: String = row.get("nome");
-        chats.push(ChatEntry::Group { group_id, group_name });
-    }
-
-    // Chat dirette
-    let direct_rows = sqlx::query(
-        r#"
-        SELECT DISTINCT u.id, u.username
-        FROM utenti u
-        WHERE u.id != ?
-          AND (
-            u.id IN (SELECT recipient_id FROM messages WHERE sender_id = ? AND recipient_id IS NOT NULL)
-            OR
-            u.id IN (SELECT sender_id FROM messages WHERE recipient_id = ?)
-          )
-        "#
-    )
-    .bind(user_id)
-    .bind(user_id)
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
-
-    for row in direct_rows {
-        let user_id: i64 = row.get("id");
-        let username: String = row.get("username");
-        chats.push(ChatEntry::Direct { user_id, username });
-    }
-
-    Ok(ServerResponse::ListChats { chats })
 }

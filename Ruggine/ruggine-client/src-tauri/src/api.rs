@@ -1,7 +1,6 @@
 use anyhow::Result;
-use ruggine_client::client_gui::{login_via_ws, request_chats_via_ws};
-use ruggine_models::{ChatEntry, ServerResponse};
-use ruggine_server::database::list_chats_by_user_id;
+use ruggine_client::client_gui::{login_via_ws, request_all_users_via_ws};
+use ruggine_models::{ServerResponse};
 use sqlx::{Row, SqlitePool};
 use tauri::command;
 
@@ -26,6 +25,6 @@ pub async fn login(username: String, password: String) -> Result<LoginResult, St
 }
 
 #[command]
-pub async fn list_chats(id: i64) -> Result<ServerResponse, String> {
-    request_chats_via_ws(id).await
+pub async fn list_all_users_except(id: i64) -> Result<ServerResponse, String> {
+    ruggine_client::client_gui::request_all_users_via_ws(id).await
 }

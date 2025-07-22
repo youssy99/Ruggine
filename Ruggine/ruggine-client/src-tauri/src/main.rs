@@ -4,7 +4,7 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             api::login,
-            api::list_chats,
+            api::list_all_users_except,
             // puoi aggiungere altri comandi qui
         ])
         .run(tauri::generate_context!())

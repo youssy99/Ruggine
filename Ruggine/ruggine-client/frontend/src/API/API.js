@@ -17,8 +17,9 @@ const API = {
     }
   },
 
-  listAllChats: async (userId) => {
-    const response = await wsManager.listAllChats(userId);
+  listAllUsersExcept: async (userId) => {
+    const response = await wsManager.listAllUsersExcept(userId);
+    console.log(response);
     return response;
   },
 

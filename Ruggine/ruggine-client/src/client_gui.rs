@@ -1,5 +1,5 @@
 use futures_util::{SinkExt, StreamExt};
-use ruggine_models::{MessageType, ServerResponse, ChatEntry};
+use ruggine_models::{MessageType, ServerResponse};
 use tokio_tungstenite::{connect_async, tungstenite::protocol::Message};
 use url::Url;
 use sqlx::{SqlitePool,Row};
@@ -33,12 +33,12 @@ pub async fn login_via_ws(username: String, password: String) -> Result<(i64, Se
     }
 }
 
-pub async fn request_chats_via_ws(user_id: i64) -> Result<ServerResponse, String> {
+pub async fn request_all_users_via_ws(user_id: i64) -> Result<ServerResponse, String> {
     let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
     let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
     let (mut write, mut read) = ws_stream.split();
 
-    let msg = MessageType::RequestChats { user_id };
+    let msg = MessageType::RequestAllUsers;
     let json = serde_json::to_string(&msg).unwrap();
 
     write.send(Message::Text(json)).await.map_err(|e| e.to_string())?;

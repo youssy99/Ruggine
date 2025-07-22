@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod message_models;
 pub use message_models::{
-    ChatEntry, GetMessagesRequest, IncomingMessage, OutgoingMessage, PersistentMessage,
+    GetMessagesRequest, IncomingMessage, OutgoingMessage, PersistentMessage,
 };
 
 /// Tipi di messaggi che possono essere scambiati tra client e server
@@ -26,7 +26,6 @@ pub enum MessageType {
     RequestPendingInvites,
     RejectInvite { group_id: i64 },
     RequestAllUsers,
-    RequestChats { user_id: i64 },
     // Aggiungi altri tipi secondo necessità
 }
 
@@ -109,9 +108,6 @@ pub enum ServerResponse {
     AllUsers {
         users: Vec<(i64, String)>,
     }, //tranne l'utente stesso
-    ListChats {
-        chats: Vec<ChatEntry>,
-    },
 }
 
 #[derive(Debug, Serialize, Deserialize)]

@@ -48,9 +48,9 @@ class WebSocketManager {
         return response;
     }
 
-    async listAllChats(userId) {
+    async listAllUsersExcept(userId) {
         const message = {
-            type: "RequestChats",
+            type: "RequestAllUsers",
             user_id: userId,
         };
         const response = await this.sendMessage(message);
