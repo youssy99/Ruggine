@@ -1,0 +1,55 @@
+import { LoginForm } from "./components/Auth";
+import Chats from "./components/Chats"
+import { Routes, Route } from "react-router";
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
+import API from "./API/API.js"
+
+function App() {
+  const [loggedIn, setLoggedIn] = useState(false);  // stato per tenere traccia del fatto che ci sia o meno un utente loggato
+  const [user, setUser] = useState({}); // stato per tenere traccia le informazioni sullo user
+  const [message, setMessage] = useState(''); // stato per tenere traccia dello stato appunto del messaggio dopo il login
+
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const init = async () => {
+      try {
+        await API.connect();
+      } catch (err) {
+        console.error("Errore connessione iniziale WS:", err);
+      }
+    };
+    init();
+  }, []);
+
+  const handleLogin = async (credentials) => {
+    try {
+      const user = await API.login(credentials.username, credentials.password);
+      setLoggedIn(true);
+      setUser(user);
+      setMessage({ msg: 'Welcome ' + user.username + '!', type: 'success' });
+      navigate("/chats");
+    } catch (error) {
+      setMessage({ msg: error.message, type: 'danger' });
+    }
+  };
+
+  const handleLogout = async () => {
+    API.disconnect();
+    setLoggedIn(false);
+    setUser({});
+    setMessage('');
+    navigate("/");
+  };
+
+
+  return (
+    <Routes>
+      <Route path="/" element={<LoginForm handleLogin={handleLogin} setMessage={setMessage} />} />
+      <Route path="/chats" element={<Chats userId={user.userId} username={user.username} />} />
+    </Routes>
+  );
+}
+
+export default App;

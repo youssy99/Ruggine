@@ -1,0 +1,12 @@
+mod api; // se hai un file src-tauri/src/api.rs o src/api/mod.rs
+
+fn main() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            api::login,
+            api::list_chats,
+            // puoi aggiungere altri comandi qui
+        ])
+        .run(tauri::generate_context!())
+        .expect("Errore avvio Tauri");
+}

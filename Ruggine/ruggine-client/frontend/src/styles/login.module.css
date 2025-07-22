@@ -1,0 +1,43 @@
+.loginWrapper {
+  background-color: #1e1e1e;         /* Sfondo scuro per coerenza con il tema dark */
+  color: #f0f0f0;                    /* Colore del testo chiaro per contrasto */
+  border-radius: 12px;               /* Angoli arrotondati */
+  padding: 2rem;                     /* Spaziatura interna uniforme */
+  max-width: 400px;                  /* Larghezza massima per centratura */
+  margin: 15vh auto 0 auto;          /* Margine alto (centrato verticalmente) + centrato orizzontalmente */
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.4);  /* Effetto ombra per rilievo */
+}
+
+.loginTitle {
+  text-align: center;                /* Titolo centrato */
+  margin-bottom: 1.5rem;             /* Spazio sotto il titolo */
+  font-size: 1.6rem;                 /* Dimensione del font maggiore */
+  border-bottom: 1px solid #444;     /* Linea sotto il titolo per separazione */
+  padding-bottom: 0.5rem;            /* Spazio sotto il testo rispetto alla linea */
+}
+
+.buttonRow {
+  display: flex;                     /* Layout flessibile orizzontale */
+  justify-content: center;          /* Centra i bottoni orizzontalmente */
+  gap: 1rem;                         /* Spazio tra i bottoni */
+  margin-top: 1.5rem;                /* Spazio sopra il gruppo di bottoni */
+}
+
+.button {
+  border-radius: 12px;               /* Angoli arrotondati */
+  color: #1e1e1e;                    /* Colore del testo scuro */
+  background-color: white;          /* Sfondo bianco */
+  padding: 10px 20px;               /* Spaziatura interna: verticale + orizzontale */
+  font-size: 1rem;                   /* Dimensione del testo */
+  font-weight: 500;                 /* Spessore medio del testo */
+  border: 2px solid white;           /* Bordo bianco visibile */
+  text-decoration: none;            /* Nessuna sottolineatura (utile per i <Link>) */
+  transition: 0.3s ease;            /* Animazione fluida al passaggio del mouse */
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);  /* Ombra per profondità */
+}
+
+.button:hover {
+  color: white;                      /* Testo bianco al passaggio del mouse */
+  background-color: #1e1e1e;         /* Sfondo scuro (invertito) */
+  border: 2px solid white;           /* Bordo bianco mantenuto */
+}

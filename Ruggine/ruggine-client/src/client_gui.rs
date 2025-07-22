@@ -1,0 +1,52 @@
+use futures_util::{SinkExt, StreamExt};
+use ruggine_models::{MessageType, ServerResponse, ChatEntry};
+use tokio_tungstenite::{connect_async, tungstenite::protocol::Message};
+use url::Url;
+use sqlx::{SqlitePool,Row};
+use anyhow::Result;
+
+pub async fn login_via_ws(username: String, password: String) -> Result<(i64, ServerResponse), String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+
+    let (mut write, mut read) = ws_stream.split();
+
+    let login_msg = MessageType::LoginRequest { username, password };
+    let json = serde_json::to_string(&login_msg).unwrap();
+
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+
+        // Estrai l'ID utente se è una LoginResponse
+        if let ServerResponse::LoginResponse { user_id, .. } = parsed {
+            Ok((user_id, parsed))
+        } else {
+            Err("Risposta inattesa dal server, non è un LoginResponse.".to_string())
+        }
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}
+
+pub async fn request_chats_via_ws(user_id: i64) -> Result<ServerResponse, String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+    let (mut write, mut read) = ws_stream.split();
+
+    let msg = MessageType::RequestChats { user_id };
+    let json = serde_json::to_string(&msg).unwrap();
+
+    write.send(Message::Text(json)).await.map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+        Ok(parsed)
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}

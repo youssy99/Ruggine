@@ -1,0 +1,75 @@
+import { useActionState } from "react";
+import { Button, Form, Row, Col, Alert } from "react-bootstrap";
+import { Link } from "react-router";
+import style from "../styles/login.module.css";
+
+// Componente che si occupa del login. L’utente inserisce username e password e il form viene processato usando una funzione asincrona.
+// Se il login fallisce, viene mostrato un messaggio di errore. Durante il login, il bottone viene disabilitato e si mostra un messaggio di attesa.
+function LoginForm(props) {
+    // useActionState accetta una funzione asincrona e uno stato iniziale. Restituisce:
+    // - state: stato risultante (con eventuale errore o successo)
+    // - formAction: funzione da passare a <Form action={...}> per gestire il submit
+    // - isPending: booleano che indica se la richiesta è in corso
+    const [state, formAction, isPending] = useActionState(loginFunction, { username: '', password: '' });
+
+    // Funzione chiamata quando il form viene inviato
+    async function loginFunction(prevState, formData) {
+        const credentials = {
+            username: formData.get('username'),   // recupero i dati inseriti nei campi
+            password: formData.get('password'),
+        };
+
+        try {
+            await props.handleLogin(credentials); // funzione passata dal componente padre, gestisce il login vero e proprio
+            return { success: true };             // login riuscito
+        } catch (error) {
+            props.setMessage?.({ msg: 'Error while trying to login.', type: 'danger' });    // questo va a settare un "alert" rosso
+            return { error: 'Login failed. Check your credentials.' };  // questa stringa invece sarà presente all'interno del box del login
+        }
+    }
+
+    return (
+        <>
+            {/* Se la richiesta è in corso (login in attesa), mostro un messaggio all’utente */}
+            {isPending && <Alert variant="warning">Please, wait for the server's response...</Alert>}
+
+            <Row className="justify-content-center">
+                <Col md={6}>
+                    <div className={style.loginWrapper}>
+                        <h2 className={style.loginTitle}>Login</h2>
+
+                        {/* Il form React Bootstrap usa la funzione asincrona come action */}
+                        <Form action={formAction}>
+                            <Form.Group controlId='username' className='mb-3'>
+                                <Form.Label>Username</Form.Label>
+                                <Form.Control name='username' required autoComplete="username" />
+                            </Form.Group>
+
+                            <Form.Group controlId='password' className='mb-3'>
+                                <Form.Label>Password</Form.Label>
+                                <Form.Control type='password' name='password' required autoComplete="current-password" />
+                            </Form.Group>
+
+                            {/* Se c’è un errore di login, mostro il messaggio in rosso */}
+                            {state.error && <p className="text-danger">{state.error}</p>}
+
+                            {/* Sezione dei bottoni */}
+                            <div className={style.buttonRow}>
+                                <Button type='submit' disabled={isPending} className={style.button}>Login</Button>
+                                <Link to="/" className={`${style.button} btn`} aria-disabled={isPending.toString()}>Cancel</Link>
+                            </div>
+                        </Form>
+                    </div>
+                </Col>
+            </Row>
+        </>
+    );
+}
+
+function LogOutButton(props) {
+    return (
+        <Button variant="outline-light" onClick={props.handleLogout}>Logout</Button>
+    );
+}
+
+export { LoginForm, LogOutButton };
