@@ -2,4 +2,5 @@
 members = [
     "ruggine-server",
     "ruggine-client"
-, "ruggine-models"]
+, "ruggine-models",
+"ruggine-client/src-tauri"]

@@ -38,3 +38,16 @@ pub struct PersistentMessage {
     pub content: String,
     pub timestamp: String, // ISO 8601
 }
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "chat_type")]
+pub enum ChatEntry {
+    Group {
+        group_id: i64,
+        group_name: String,
+    },
+    Direct {
+        user_id: i64,
+        username: String,
+    },
+}
