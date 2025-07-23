@@ -166,7 +166,7 @@ pub async fn handle_get_messages(
     request: &GetMessagesRequest,
     db: Arc<SqlitePool>,   // <-- qui Arc<SqlitePool>
     _users: Users,
-    _id_utente: i64
+    id_utente: i64
 ) -> Result<Vec<OutgoingMessage>, String> {
     // Validazione esistenza destinatario/gruppo
     if let Some(group_id) = request.group_id {
@@ -181,7 +181,7 @@ pub async fn handle_get_messages(
             return Err("404|Utente non trovato".to_string());
         }
     }
-    let db_results = match crate::database::get_messages(&db, request).await {
+    let db_results = match crate::database::get_messages(&db, id_utente, request).await {
         Ok(res) => res,
         Err(e) => {
             return Err(format!("500|Errore query get_messages: {}", e));

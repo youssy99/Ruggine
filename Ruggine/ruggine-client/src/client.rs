@@ -124,6 +124,7 @@ pub async fn start_client() {
         println!("10. Unisciti a un gruppo (tramite invito)");
         println!("11. Rifiuta un invito (tramite ID gruppo)");
         println!("12. Visualizza tutti gli utenti (escluso te stesso)");
+        println!("13. Visualizza messaggi privati con un utente");
         print!("Scegli un'opzione: ");
         io::stdout().flush().unwrap();
 
@@ -455,6 +456,59 @@ pub async fn start_client() {
                     eprintln!("Errore invio richiesta utenti: {}", e);
                 } else {
                     println!("Richiesta utenti inviata, attendi risposta...");
+                }
+            }
+            "13" => {
+                print!("ID dell'altro utente: ");
+                io::stdout().flush().unwrap();
+                let recipient_id = match lines.next_line().await {
+                    Ok(Some(id_str)) => id_str.trim().parse::<i64>().ok(),
+                    _ => None,
+                };
+                if recipient_id.is_none() {
+                    println!("ID non valido.");
+                    continue;
+                }
+                let req = ruggine_models::GetMessagesRequest {
+                    group_id: None,
+                    recipient_id,
+                    limit: Some(50),
+                    before: None,
+                    before_id: None,
+                };
+                let msg = MessageType::GetMessages { request: req };
+                let json = serde_json::to_string(&msg).unwrap();
+                let mut write_lock = write.lock().await;
+                if let Err(e) = write_lock.send(Message::Text(json)).await {
+                    eprintln!("Errore invio richiesta messaggi privati: {}", e);
+                } else {
+                    println!("Richiesta messaggi privati inviata, attendi risposta...");
+                }
+                // Attendi risposta e stampa la cronologia
+                loop {
+                    if let Some(resp) = rx.recv().await {
+                        match resp {
+                            ServerResponse::MessageHistory { messages } => {
+                                println!("\n📜 Cronologia messaggi:");
+                                if messages.is_empty() {
+                                    println!("  (nessun messaggio)");
+                                } else {
+                                    for m in messages.iter().rev() {
+                                        println!("[{}] {}: {}", m.timestamp, m.sender_name, m.content);
+                                    }
+                                }
+                                break;
+                            }
+                            ServerResponse::Error { error, .. } => {
+                                println!("Errore dal server: {}", error);
+                                break;
+                            }
+                            _ => {}
+                        }
+                    } else {
+                        println!("Errore: nessuna risposta dal server.");
+                        break;
+                    }
                 }
             }
             "8" => {

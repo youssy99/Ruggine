@@ -22,13 +22,16 @@ pub async fn save_message(pool: &SqlitePool, msg: &PersistentMessage) -> Result<
     Ok(rec.last_insert_rowid())
 }
 
-pub async fn get_messages(pool: &SqlitePool, request: &GetMessagesRequest) -> Result<Vec<(i64, i64, String, String, String)>, sqlx::Error> {
+pub async fn get_messages(pool: &SqlitePool, id_utente: i64, request: &GetMessagesRequest) -> Result<Vec<(i64, i64, String, String, String)>, sqlx::Error> {
     let mut builder = QueryBuilder::new("SELECT m.id, m.sender_id, m.content, m.timestamp, u.username FROM messages m JOIN utenti u ON m.sender_id = u.id WHERE 1=1");
     if let Some(group_id) = request.group_id {
         builder.push(" AND m.group_id = ").push_bind(group_id);
-    }
-    if let Some(recipient_id) = request.recipient_id {
-        builder.push(" AND m.recipient_id = ").push_bind(recipient_id);
+    } else if let Some(recipient_id) = request.recipient_id {
+        // Chat privata: prendi sia i messaggi inviati che ricevuti tra id_utente e recipient_id
+        builder.push(" AND ((m.sender_id = ").push_bind(id_utente)
+            .push(" AND m.recipient_id = ").push_bind(recipient_id)
+            .push(") OR (m.sender_id = ").push_bind(recipient_id)
+            .push(" AND m.recipient_id = ").push_bind(id_utente).push(") )");
     }
     if let (Some(before), Some(before_id)) = (&request.before, request.before_id) {
         builder.push(" AND (m.timestamp < ").push_bind(before)
