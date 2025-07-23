@@ -1,0 +1,46 @@
+.centered_container {
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #121212;
+}
+
+.centered {
+    text-align: center;
+}
+
+.bg_black {
+    width: 28rem;
+    padding: 2rem;
+    background-color: #1e1e1e;
+    color: white;
+    border-radius: 12px;
+    box-shadow: 0 0 15px rgba(255, 255, 255, 0.05);
+}
+
+.button {
+  display: inline-block;
+  width: 10rem;
+  border-radius: 12px;               /* Angoli arrotondati */
+  color: #1e1e1e; 
+  margin: 0.5rem;                   /* Colore del testo scuro */
+  background-color: white;          /* Sfondo bianco */
+  padding: 0.75rem 1rem;               /* Spaziatura interna: verticale + orizzontale */
+  font-size: 1rem;                   /* Dimensione del testo */
+  font-weight: 500;                 /* Spessore medio del testo */
+  border: 2px solid white;           /* Bordo bianco visibile */
+  text-decoration: none;            /* Nessuna sottolineatura (utile per i <Link>) */
+  transition: 0.3s ease;            /* Animazione fluida al passaggio del mouse */
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);  /* Ombra per profondità */
+}
+
+.button:hover {
+  color: white;                      /* Testo bianco al passaggio del mouse */
+  background-color: #1e1e1e;         /* Sfondo scuro (invertito) */
+  border: 2px solid white;           /* Bordo bianco mantenuto */
+}
+
+a {
+    text-decoration: none;
+}
