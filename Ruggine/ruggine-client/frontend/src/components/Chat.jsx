@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { Button } from "react-bootstrap";
 import { useParams } from "react-router";
 import API from "../API/API.js";
 
@@ -30,6 +32,7 @@ function Chat(props) {
 
     return (
         <div>
+            <Link to="/chats"><i class="bi bi-arrow-left-circle"></i></Link>
             <h2>Chat con utente {recipientId}</h2>
             <ul>
                 {messages.map((msg) => {

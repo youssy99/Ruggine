@@ -4,6 +4,7 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             api::login,
+            api::signup,
             api::list_all_users_except,
             // puoi aggiungere altri comandi qui
         ])

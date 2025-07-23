@@ -546,10 +546,20 @@ async fn handle_connection(
                                                 continue;
                                             }
                                         };
-
-                                        match remove_user_from_group(&db, group_id, &user_name)
-                                            .await
-                                        {
+                                        // Controllo proprietario
+                                        let owner_id = match crate::database::get_group_owner(&db, group_id).await {
+                                            Ok(id) => id,
+                                            Err(e) => {
+                                                send_error(write.clone(), &format!("500|Errore DB: {}", e)).await;
+                                                continue;
+                                            }
+                                        };
+                                        if owner_id != id_utente {
+                                            send_error(write.clone(), "403|Solo il proprietario del gruppo può rimuovere utenti").await;
+                                            continue;
+                                        }
+                                        
+                                        match remove_user_from_group(&db, group_id, &user_name).await {
                                             Ok(removed_user_id) => {
                                                 let response =
                                                     ServerResponse::UserRemovedFromGroup {
@@ -647,7 +657,19 @@ async fn handle_connection(
                                                 continue;
                                             }
                                         };
-
+                                        // Controllo proprietario
+                                        let owner_id = match crate::database::get_group_owner(&db, group_id).await {
+                                            Ok(id) => id,
+                                            Err(e) => {
+                                                send_error(write.clone(), &format!("500|Errore DB: {}", e)).await;
+                                                continue;
+                                            }
+                                        };
+                                        if owner_id != id_utente {
+                                            send_error(write.clone(), "403|Solo il proprietario del gruppo può cancellare il gruppo").await;
+                                            continue;
+                                        }
+                                        
                                         // Ottieni i membri del gruppo prima di cancellarlo
                                         let group_members =
                                             match get_group_members(&db, group_id).await {

@@ -1,4 +1,5 @@
 import { useActionState } from "react";
+import { useLocation } from "react-router";
 import { Button, Form, Row, Col, Alert } from "react-bootstrap";
 import { Link } from "react-router";
 import style from "../styles/login.module.css";
@@ -11,6 +12,7 @@ function LoginForm(props) {
     // - formAction: funzione da passare a <Form action={...}> per gestire il submit
     // - isPending: booleano che indica se la richiesta è in corso
     const [state, formAction, isPending] = useActionState(loginFunction, { username: '', password: '' });
+    const location = useLocation();
 
     // Funzione chiamata quando il form viene inviato
     async function loginFunction(prevState, formData) {
@@ -20,8 +22,18 @@ function LoginForm(props) {
         };
 
         try {
-            await props.handleLogin(credentials); // funzione passata dal componente padre, gestisce il login vero e proprio
-            return { success: true };             // login riuscito
+            if (location.pathname === '/login') {
+                await props.handleLogin(credentials); // funzione passata dal componente padre, gestisce il login vero e proprio
+                return { success: true };             // login riuscito
+            } else {
+                const confirm = formData.get('confirm');
+                if (credentials.password !== confirm) {
+                    props.setMessage?.({msg: 'Error while trying to signup.', type: 'danger' });
+                    return { error: 'Passwords must match' };
+                }
+                await props.handleSignUp(credentials);
+                return { success: true };
+            }
         } catch (error) {
             props.setMessage?.({ msg: 'Error while trying to login.', type: 'danger' });    // questo va a settare un "alert" rosso
             return { error: 'Login failed. Check your credentials.' };  // questa stringa invece sarà presente all'interno del box del login
@@ -36,27 +48,32 @@ function LoginForm(props) {
             <Row className="justify-content-center">
                 <Col md={6}>
                     <div className={style.loginWrapper}>
-                        <h2 className={style.loginTitle}>Login</h2>
+                        {location.pathname === '/login' ? <h2 className={style.loginTitle}>Login</h2> : <h2 className={style.loginTitle}>Sign up</h2>}
 
                         {/* Il form React Bootstrap usa la funzione asincrona come action */}
                         <Form action={formAction}>
-                            <Form.Group controlId='username' className='mb-3'>
-                                <Form.Label>Username</Form.Label>
-                                <Form.Control name='username' required autoComplete="username" />
+                            <Form.Group controlId='username' className='mb-4'>
+                                <Form.Label>Username: </Form.Label>
+                                <Form.Control name='username' required autoComplete="username" className={style.field} />
                             </Form.Group>
 
-                            <Form.Group controlId='password' className='mb-3'>
-                                <Form.Label>Password</Form.Label>
-                                <Form.Control type='password' name='password' required autoComplete="current-password" />
+                            <Form.Group controlId='password' className='mb-4'>
+                                <Form.Label>Password: </Form.Label>
+                                <Form.Control type='password' name='password' required autoComplete="current-password" className={style.field} />
                             </Form.Group>
+
+                            {location.pathname === '/signup' && <Form.Group controlId='confirm' className='mb-4'>
+                                <Form.Label>Confirm: </Form.Label>
+                                <Form.Control type='password' name='confirm' required autoComplete="current-password" className={style.field} />
+                            </Form.Group>}
 
                             {/* Se c’è un errore di login, mostro il messaggio in rosso */}
                             {state.error && <p className="text-danger">{state.error}</p>}
 
                             {/* Sezione dei bottoni */}
                             <div className={style.buttonRow}>
-                                <Button type='submit' disabled={isPending} className={style.button}>Login</Button>
-                                <Link to="/" className={`${style.button} btn`} aria-disabled={isPending.toString()}>Cancel</Link>
+                                <Button type='submit' disabled={isPending} className={style.button}>{location.pathname === '/login' ? "Login" : "Sign up"}</Button>
+                                <Link to="/" className={`${style.button} btn`} aria-disabled={isPending.toString()}>Go back</Link>
                             </div>
                         </Form>
                     </div>

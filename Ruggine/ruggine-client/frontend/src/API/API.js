@@ -17,6 +17,19 @@ const API = {
     }
   },
 
+  signup: async (username, password) => {
+    console.log("ASADASD");
+    const response = await wsManager.signup(username, password);
+    if (response.type === "RegisterResponse") {
+      return {
+        userId: response.user_id,
+        username: response.username,
+      };
+    } else {
+      throw new Error(response.error || "Errore Registrazione");
+    }
+  },
+
   listAllUsersExcept: async (userId) => {
     const response = await wsManager.listAllUsersExcept(userId);
     console.log(response);

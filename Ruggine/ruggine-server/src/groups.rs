@@ -127,23 +127,27 @@ pub async fn handle_group_message(
                 }
             };
 
-            // 1. Controlla che esista un invito pending per questo utente e gruppo
+            // 1. Controlla se l'utente è già nel gruppo
+            if utente_in_gruppo(&pool, *user_id, *group_id).await.unwrap_or(false) {
+                return ServerResponse::Error {
+                    code: 409,
+                    error: format!("Sei già membro del gruppo '{}'", group_name),
+                };
+            }
+
+            // 2. Controlla che esista un invito pending per questo utente e gruppo
             if !accetta_invito(&pool, *user_id, *group_id).await.unwrap_or(false) {
                 return ServerResponse::Error {
                     code: 403,
-                    error: "Non hai un invito valido per questo gruppo o è già stato accettato.".to_string(),
+                    error: "Non hai un invito valido per questo gruppo".to_string(),
                 };
             }
 
             match aggiungi_utente_al_gruppo(&pool, &user_id, group_id).await {
-                Ok(true) => ServerResponse::UserAddedToGroup {
+                Ok(()) => ServerResponse::UserAddedToGroup {
                     group_id: *group_id,
                     group_name: group_name.clone(),
                     message: format!("Sei stato aggiunto al gruppo '{}'", group_name),
-                },
-                Ok(false) => ServerResponse::Error {
-                    code: 409,
-                    error: format!("Sei già membro del gruppo '{}'", group_name),
                 },
                 Err(e) => ServerResponse::Error {
                     code: 500,

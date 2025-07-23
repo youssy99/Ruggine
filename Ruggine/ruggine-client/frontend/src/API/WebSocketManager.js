@@ -48,6 +48,16 @@ class WebSocketManager {
         return response;
     }
 
+    async signup(username, password){
+        const message = {
+            type: "RegisterRequest",
+            username,
+            password
+        };
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
     async listAllUsersExcept(userId) {
         const message = {
             type: "RequestAllUsers",

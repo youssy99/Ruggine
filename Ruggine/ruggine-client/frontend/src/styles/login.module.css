@@ -40,4 +40,28 @@
   color: white;                      /* Testo bianco al passaggio del mouse */
   background-color: #1e1e1e;         /* Sfondo scuro (invertito) */
   border: 2px solid white;           /* Bordo bianco mantenuto */
+  cursor: pointer;
 }
+
+.field {
+  background-color: #2b2b2b;
+  color: #f0f0f0;
+  border: 1px solid #444;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 1rem;
+  font-size: 1rem;
+  transition: border 0.3s ease, box-shadow 0.3s ease;
+}
+
+.field::placeholder {
+  color: #aaa;
+}
+
+.field:focus {
+  outline: none;
+  border-color: #888;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.1);
+  background-color: #333;
+}
+

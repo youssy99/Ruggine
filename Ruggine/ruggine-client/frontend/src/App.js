@@ -1,10 +1,12 @@
 import { LoginForm } from "./components/Auth";
 import ChatsList from "./components/ChatsList"
 import Chat from "./components/Chat.jsx";
+import Home from "./components/Home.jsx";
 import { Routes, Route } from "react-router";
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import API from "./API/API.js"
+import 'bootstrap-icons/font/bootstrap-icons.css';
 
 function App() {
   const [loggedIn, setLoggedIn] = useState(false);  // stato per tenere traccia del fatto che ci sia o meno un utente loggato
@@ -36,6 +38,18 @@ function App() {
     }
   };
 
+  const handleSignUp = async (credentials) => {
+    try {
+      const user = await API.signup(credentials.username, credentials.password);
+      setLoggedIn(true);
+      setUser(user);
+      setMessage({ msg: 'Welcome ' + user.username + '!', type: 'success' });
+      navigate("/chats");
+    } catch (error) {
+      setMessage({ msg: error.message, type: 'danger' });
+    }
+  }
+
   const handleLogout = async () => {
     API.disconnect();
     setLoggedIn(false);
@@ -47,9 +61,11 @@ function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<LoginForm handleLogin={handleLogin} setMessage={setMessage} />} />
+      <Route path="/" element={<Home />} />
+      <Route path="/login" element={<LoginForm handleLogin={handleLogin} setMessage={setMessage} />} />
+      <Route path="/signup" element={<LoginForm handleSignUp={handleSignUp} />} />
       <Route path="/chats" element={<ChatsList userId={user.userId} username={user.username} />} />
-      <Route path="/chats/:recipientId" element={<Chat userId={user.userId}/>} />
+      <Route path="/chats/:recipientId" element={<Chat userId={user.userId} />} />
     </Routes>
   );
 }

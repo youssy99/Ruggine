@@ -1,5 +1,5 @@
 use anyhow::Result;
-use ruggine_client::client_gui::{login_via_ws, request_all_users_via_ws, get_messages_via_ws};
+use ruggine_client::client_gui::{login_via_ws, signup_via_ws, request_all_users_via_ws, get_messages_via_ws};
 use ruggine_models::{ServerResponse, GetMessagesRequest};
 use sqlx::{Row, SqlitePool};
 use tauri::command;
@@ -9,6 +9,7 @@ pub struct LoginResult {
     pub user_id: i64,
     pub username: String,
 }
+
 
 #[command]
 pub async fn login(username: String, password: String) -> Result<LoginResult, String> {
@@ -21,6 +22,20 @@ pub async fn login(username: String, password: String) -> Result<LoginResult, St
         })
     } else {
         Err("Login fallito: risposta inattesa.".to_string())
+    }
+}
+
+#[command]
+pub async fn signup(username: String, password: String) -> Result<LoginResult, String> {
+    let (id, response) = signup_via_ws(username, password).await?;
+
+    if let ServerResponse::RegisterResponse { username, .. } = response {
+        Ok(LoginResult {
+            user_id: id,
+            username,
+        })
+    } else {
+        Err("Signup fallito: risposta inattesa.".to_string())
     }
 }
 

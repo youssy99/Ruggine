@@ -1,11 +1,14 @@
+use anyhow::Result;
 use futures_util::{SinkExt, StreamExt};
-use ruggine_models::{MessageType, ServerResponse, GetMessagesRequest};
+use ruggine_models::{GetMessagesRequest, MessageType, ServerResponse};
+use sqlx::{Row, SqlitePool};
 use tokio_tungstenite::{connect_async, tungstenite::protocol::Message};
 use url::Url;
-use sqlx::{SqlitePool,Row};
-use anyhow::Result;
 
-pub async fn login_via_ws(username: String, password: String) -> Result<(i64, ServerResponse), String> {
+pub async fn login_via_ws(
+    username: String,
+    password: String,
+) -> Result<(i64, ServerResponse), String> {
     let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
     let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
 
@@ -33,6 +36,37 @@ pub async fn login_via_ws(username: String, password: String) -> Result<(i64, Se
     }
 }
 
+pub async fn signup_via_ws(
+    username: String,
+    password: String,
+) -> Result<(i64, ServerResponse), String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+
+    let (mut write, mut read) = ws_stream.split();
+
+    let login_msg = MessageType::RegisterRequest { username, password };
+    let json = serde_json::to_string(&login_msg).unwrap();
+
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+
+        // Estrai l'ID utente se è una LoginResponse
+        if let ServerResponse::RegisterResponse { user_id, .. } = parsed {
+            Ok((user_id, parsed))
+        } else {
+            Err("Risposta inattesa dal server, non è un RegisterResponse.".to_string())
+        }
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}
+
 pub async fn request_all_users_via_ws(user_id: i64) -> Result<ServerResponse, String> {
     let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
     let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
@@ -41,7 +75,10 @@ pub async fn request_all_users_via_ws(user_id: i64) -> Result<ServerResponse, St
     let msg = MessageType::RequestAllUsers;
     let json = serde_json::to_string(&msg).unwrap();
 
-    write.send(Message::Text(json)).await.map_err(|e| e.to_string())?;
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
 
     if let Some(Ok(Message::Text(resp))) = read.next().await {
         let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
@@ -59,7 +96,10 @@ pub async fn get_messages_via_ws(request: GetMessagesRequest) -> Result<ServerRe
     let msg = MessageType::GetMessages { request };
     let json = serde_json::to_string(&msg).unwrap();
 
-    write.send(Message::Text(json)).await.map_err(|e| e.to_string())?;
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
 
     if let Some(Ok(Message::Text(resp))) = read.next().await {
         let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;

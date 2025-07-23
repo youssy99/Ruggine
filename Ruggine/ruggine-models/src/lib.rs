@@ -49,33 +49,13 @@ pub enum ServerResponse {
         error: String,
     },
     /// Storico messaggi richiesto
-    MessageHistory {
-        messages: Vec<OutgoingMessage>,
-    },
-    GroupCreated {
-        group_id: i64,
-    },
-    InviteSent {
-        invited_user_id: i64,
-        invited_username: String,
-        group_name: String,
-    }, //a chi ha invitato
-    InviteReceived {
-        owner_id: i64,
-        owner_username: String,
-        group_id: i64,
-        group_name: String,
-    }, //a chi è stato invitato real time se connesso
-    GroupMembers {
-        group_id: i64,
-        members: Vec<(i64, String)>,
-    },
-    /// Notifica che l'utente si è aggiunto al gruppo
-    UserAddedToGroup {
-        group_id: i64,
-        group_name: String,
-        message: String,
-    },
+    MessageHistory { messages: Vec<OutgoingMessage> },
+    GroupCreated { group_id: i64 },
+    InviteSent { invited_user_id: i64, invited_username: String, group_name: String }, //a chi ha invitato
+    InviteReceived { owner_id: i64, owner_username: String, group_id: i64, group_name: String }, //a chi è stato invitato real time se connesso
+    GroupMembers { group_id: i64, members: Vec<(i64, String)> },
+    /// Notifica che l'utente si è aggiunto al gruppo solo all'utente stesso
+    UserAddedToGroup { group_id: i64, group_name: String, message: String },
     /// Notifica che l'utente è stato rimosso dal gruppo (a chi lo ha eliminato e real time all'utente eliminato)
     UserRemovedFromGroup {
         group_id: i64,
@@ -89,25 +69,19 @@ pub enum ServerResponse {
         message: String,
     },
     /// Notifica che l'utente ha abbandonato il gruppo solo a utente stesso
-    GroupLeft {
-        group_id: i64,
-        group_name: String,
-        message: String,
-    },
-    UserGroups {
-        groups: Vec<(i64, String)>,
-    },
-    PendingInvites {
-        invites: Vec<InviteInfo>,
-    },
-    InviteRejected {
-        group_id: i64,
-        group_name: String,
-        message: String,
-    },
-    AllUsers {
-        users: Vec<(i64, String)>,
-    }, //tranne l'utente stesso
+    GroupLeft { group_id: i64, group_name: String, message: String },
+    UserGroups { groups: Vec<UserGroupInfo> },
+    PendingInvites { invites: Vec<InviteInfo> },
+    InviteRejected { group_id: i64, group_name: String, message: String },
+    AllUsers { users: Vec<(i64, String)> }, //tranne l'utente stesso
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct UserGroupInfo {
+    pub group_id: i64,
+    pub group_name: String,
+    pub owner_id: i64,
+    pub owner_name: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

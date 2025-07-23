@@ -22,7 +22,7 @@ impl CpuMonitor {
     }
 
     pub async fn start_monitoring(mut self) {
-        let mut interval_timer = interval(Duration::from_secs(120)); // 2 minuti
+        let mut interval_timer = interval(Duration::from_secs(600)); // 2 minuti
         
         loop {
             interval_timer.tick().await;
