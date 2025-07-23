@@ -137,11 +137,17 @@ pub async fn handle_chat_message(
     
     // Messaggio privato
     if let Some(recipient_id) = message.recipient_id {
+        // Invia al destinatario
         if let Some((_info, tx)) = users_map.get(&recipient_id) {
             let _ = tx.send(WsMessage::Text(response_json.clone()));
             println!("Messaggio inoltrato a {}: {}", recipient_id, response_json);
         } else {
             info!("Destinatario {} non connesso", recipient_id);
+        }
+        // Invia anche al mittente
+        if let Some((_info, tx)) = users_map.get(&sender_info.id_utente) {
+            let _ = tx.send(WsMessage::Text(response_json.clone()));
+            println!("Messaggio inoltrato anche al mittente {}: {}", sender_info.id_utente, response_json);
         }
     }
     // Messaggio di gruppo 
