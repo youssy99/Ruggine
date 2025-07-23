@@ -1,5 +1,5 @@
 use futures_util::{SinkExt, StreamExt};
-use ruggine_models::{MessageType, ServerResponse};
+use ruggine_models::{MessageType, ServerResponse, GetMessagesRequest};
 use tokio_tungstenite::{connect_async, tungstenite::protocol::Message};
 use url::Url;
 use sqlx::{SqlitePool,Row};
@@ -39,6 +39,24 @@ pub async fn request_all_users_via_ws(user_id: i64) -> Result<ServerResponse, St
     let (mut write, mut read) = ws_stream.split();
 
     let msg = MessageType::RequestAllUsers;
+    let json = serde_json::to_string(&msg).unwrap();
+
+    write.send(Message::Text(json)).await.map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+        Ok(parsed)
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}
+
+pub async fn get_messages_via_ws(request: GetMessagesRequest) -> Result<ServerResponse, String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+    let (mut write, mut read) = ws_stream.split();
+
+    let msg = MessageType::GetMessages { request };
     let json = serde_json::to_string(&msg).unwrap();
 
     write.send(Message::Text(json)).await.map_err(|e| e.to_string())?;

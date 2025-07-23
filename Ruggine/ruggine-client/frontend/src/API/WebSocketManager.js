@@ -57,6 +57,15 @@ class WebSocketManager {
         return response;
     }
 
+    async getMessages(request) {
+        const message = {
+            type: "GetMessages",
+            request
+        };
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
     close() {
         if (this.socket) {
             this.socket.close();

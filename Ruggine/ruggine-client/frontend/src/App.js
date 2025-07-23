@@ -1,5 +1,6 @@
 import { LoginForm } from "./components/Auth";
-import Chats from "./components/Chats"
+import ChatsList from "./components/ChatsList"
+import Chat from "./components/Chat.jsx";
 import { Routes, Route } from "react-router";
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -47,7 +48,8 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<LoginForm handleLogin={handleLogin} setMessage={setMessage} />} />
-      <Route path="/chats" element={<Chats userId={user.userId} username={user.username} />} />
+      <Route path="/chats" element={<ChatsList userId={user.userId} username={user.username} />} />
+      <Route path="/chats/:recipientId" element={<Chat userId={user.userId}/>} />
     </Routes>
   );
 }

@@ -23,6 +23,11 @@ const API = {
     return response;
   },
 
+  getMessages: async (request) => {
+    const response = await wsManager.getMessages(request);
+    return response;
+  },
+
   disconnect: () => {
     wsManager.close();
   },
