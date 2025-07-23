@@ -5,6 +5,7 @@ use sqlx::QueryBuilder;
 use ruggine_models::PersistentMessage;
 use ruggine_models::GetMessagesRequest;
 use ruggine_models::UserGroupInfo;
+use crate::auth::{hash_password, verify_password};
 
 //i parametri None diventano NULL nel database
 pub async fn save_message(pool: &SqlitePool, msg: &PersistentMessage) -> Result<i64, sqlx::Error> {
@@ -130,14 +131,18 @@ pub async fn registra_utente(pool: &SqlitePool, username: &str, password: &str) 
         .await
         .map_err(|e| format!("500|Errore DB: {}", e))?;
 
-    if exists.is_some() {
+    if let Some(_) = exists {
         return Err("409|Errore: utente già registrato".to_string());
     }
 
-    // 2. Inserimento
+    // 2. Hashing della password
+    let hashed_password = hash_password(password)
+        .map_err(|e| format!("500|Errore hash password: {}", e))?;
+
+    // 3. Inserimento con hash
     let rec = sqlx::query("INSERT INTO utenti (username, password) VALUES (?, ?)")
         .bind(username)
-        .bind(password)
+        .bind(&hashed_password)
         .execute(pool)
         .await
         .map_err(|e| format!("500|Errore interno registrazione: {}", e))?;
@@ -147,18 +152,29 @@ pub async fn registra_utente(pool: &SqlitePool, username: &str, password: &str) 
 
 /// Verifica login
 pub async fn login_utente(pool: &SqlitePool, username: &str, password: &str) -> Result<Option<i64>, anyhow::Error> {
-    //println!("Pool: {:?}", pool);
-    println!("Tentativo login → username: {}, password: {}", username, password);
-    let res: Option<i64> = sqlx::query_scalar(
-        "SELECT id FROM utenti WHERE username = ? AND password = ?"
-    )
-    .bind(username)
-    .bind(password)
-    .fetch_optional(pool)
-    .await?;
+    // Recupera id e password hashata per lo username
+    let row = sqlx::query("SELECT id, password FROM utenti WHERE username = ?")
+        .bind(username)
+        .fetch_optional(pool)
+        .await?;
 
-    println!("Risultato query login: {:?}", res);
-    Ok(res)
+    if let Some(row) = row {
+        let id: i64 = row.try_get("id")?;
+        let hashed_password: String = row.try_get("password")?;
+
+        // Verifica la password con gestione esplicita dell'errore
+        let is_valid = verify_password(&hashed_password, password)
+            .map_err(|e| anyhow::anyhow!("Errore verifica password: {}", e))?;
+
+        if is_valid {
+            return Ok(Some(id));
+        } else {
+            return Ok(None);
+        }
+    }
+
+    // Username non trovato
+    Ok(None)
 }
 
 /// Crea gruppo e associa il creatore

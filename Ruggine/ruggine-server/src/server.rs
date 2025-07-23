@@ -992,6 +992,33 @@ async fn handle_connection(
                                             .await;
                                     }
                                 }
+                                MessageType::LogoutRequest => {
+                                // Se l'utente non è autenticato, errore
+                                if id_utente == -1 {
+                                    send_error(
+                                        write.clone(),
+                                        "401|Non sei autenticato, impossibile eseguire logout",
+                                    )
+                                    .await;
+                                    continue;
+                                }
+
+                                {
+                                    let mut users_guard = users.write().await;
+                                    users_guard.remove(&id_utente);
+                                }
+
+                                info!("Logout eseguito per l'utente {}", id_utente);
+
+                                let response = ServerResponse::LogoutResponse {
+                                    message: "Logout eseguito con successo.".into(),
+                                };
+                                let json = serde_json::to_string(&response).unwrap();
+                                let mut w = write.lock().await;
+                                let _ = w.send(Message::Text(json)).await;
+
+                                break; // Chiude la connessione WebSocket
+                            }
 
                                 _ => {
                                     send_error(write.clone(), "400|Tipo messaggio non gestito")

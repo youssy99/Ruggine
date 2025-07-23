@@ -125,6 +125,7 @@ pub async fn start_client() {
         println!("11. Rifiuta un invito (tramite ID gruppo)");
         println!("12. Visualizza tutti gli utenti (escluso te stesso)");
         println!("13. Visualizza messaggi privati con un utente");
+        println!("14. Logout");
         print!("Scegli un'opzione: ");
         io::stdout().flush().unwrap();
 
@@ -515,6 +516,14 @@ pub async fn start_client() {
                 println!("Uscita dal client.");
                 break;
             }
+            "14" => {
+                let logout_msg = MessageType::LogoutRequest;
+                let json = serde_json::to_string(&logout_msg).unwrap();
+                let mut write_lock = write.lock().await;
+                if let Err(e) = write_lock.send(Message::Text(json)).await {
+                    eprintln!("Errore nell'invio logout: {}", e);
+                }
+            }
             _ => println!("Opzione non valida."),
         }
     }
@@ -626,6 +635,9 @@ pub async fn read_messages_task(
                                     println!("  - [{}] {}", id, username);
                                 }
                             }
+                        }
+                        ServerResponse::LogoutResponse { message } => {
+                            println!("\n🔒 Disconnesso: {}", message);
                         }
                         _ => {
                             println!("📬 Messaggio generico: {:?}", resp);

@@ -1,9 +1,10 @@
-mod users;      // Gestione utenti (registrazione, login, lista utenti)
+
 mod groups;     // Gestione gruppi (creazione, inviti, membri)
 mod messages;   // Gestione messaggi (invio, ricezione, broadcast)
 mod server;     // Gestione connessioni WebSocket e dispatch
-mod database;   // Gestione DB e funzioni persistenti
 mod monitoring; // Monitoraggio prestazioni CPU
+mod auth;      // Gestione utenti (registrazione, login, autenticazione)
+mod database;   // Gestione DB e funzioni persistenti
 
 use std::sync::Arc;
 use sqlx::sqlite::SqlitePool;

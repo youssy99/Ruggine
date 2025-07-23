@@ -26,6 +26,7 @@ pub enum MessageType {
     RequestPendingInvites,
     RejectInvite { group_id: i64 },
     RequestAllUsers,
+    LogoutRequest,
     // Aggiungi altri tipi secondo necessità
 }
 
@@ -74,6 +75,7 @@ pub enum ServerResponse {
     PendingInvites { invites: Vec<InviteInfo> },
     InviteRejected { group_id: i64, group_name: String, message: String },
     AllUsers { users: Vec<(i64, String)> }, //tranne l'utente stesso
+    LogoutResponse { message: String },
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
