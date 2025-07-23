@@ -1,0 +1,48 @@
+.chatsWrapper {
+  background-color: #1e1e1e;
+  color: #f0f0f0;
+  border-radius: 12px;
+  padding: 2rem;
+  max-width: 600px;
+  margin: 10vh auto;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.4);
+}
+
+.chatsTitle {
+  text-align: center;
+  margin-bottom: 1.5rem;
+  font-size: 1.6rem;
+  border-bottom: 1px solid #444;
+  padding-bottom: 0.5rem;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+}
+
+.table th,
+.table td {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid #333;
+}
+
+.table tr:hover {
+  background-color: #2a2a2a;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.link {
+  color: #f0f0f0;
+  text-decoration: none;
+  display: block;
+  width: 100%;
+}
+
+.link:hover {
+  color: white;
+  text-decoration: underline;
+}
