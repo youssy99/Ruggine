@@ -8,6 +8,7 @@ function Chat(props) {
 
     const { recipientId } = useParams();
     const [messages, setMessages] = useState([]);
+    const [text, setText] = useState("");
 
     useEffect(() => {
         const loadMessages = async () => {
@@ -23,12 +24,43 @@ function Chat(props) {
             if (response.type === "MessageHistory") {
                 const messages = response.messages;
                 setMessages(messages);
-                console.log(messages);
             }
         }
         loadMessages();
     }, [recipientId]);
 
+    const handleChangeText = (e) => {
+        setText(e.target.value);
+    }
+
+    const handleSubmit = async () => {
+        if (text.trim() === "") return;
+
+        const incomingMessage = {
+            recipient_id: parseInt(recipientId),
+            group_id: null,
+            content: text,
+            timestamp: new Date().toISOString(),
+        };
+
+        try {
+            const response = await API.sendMessage(incomingMessage);
+            // Aggiungi il messaggio subito nella UI
+            const newMessage = {
+                ...incomingMessage,
+                sender_id: props.userId,
+                sender_name: "Tu",
+                message_id: Date.now(), // generato client-side come ID temporaneo
+            };
+
+            setMessages((prev) => [...prev, newMessage]);
+            setText(""); // pulisci il campo input
+            //console.log("Messaggio inviato con successo:", response);
+            setText("");
+        } catch (err) {
+            console.error("Errore invio messaggio:", err);
+        }
+    };
 
     return (
         <div>
@@ -52,7 +84,12 @@ function Chat(props) {
                 </ul>
             </div>
             <div>
-                <input type="text"></input><i class="bi bi-send"></i>
+                <input type="text" id="inputMsg" onChange={handleChangeText} onKeyDown={(e) => {    // onKeyDown serve per far si che quando si preme il tasto "Enter" il messaggio viene inviato
+                    if (e.key === "Enter") {
+                        handleSubmit();
+                    }
+                }}
+                    value={text}></input><i class="bi bi-send" onClick={handleSubmit}></i>
             </div>
         </div>
     );
