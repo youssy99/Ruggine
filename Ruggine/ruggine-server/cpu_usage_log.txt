@@ -896,3 +896,4 @@
 [2025-07-24 13:59:37 UTC] CPU Usage - Processo Server: 0.07%, CPU Totale Sistema: 22.38%, Memoria Server: 15093760 KB
 [2025-07-24 14:06:41 UTC] CPU Usage - Processo Server: 104.35%, CPU Totale Sistema: 85.49%, Memoria Server: 20967424 KB
 [2025-07-24 14:12:04 UTC] CPU Usage - Processo Server: 0.00%, CPU Totale Sistema: 54.68%, Memoria Server: 22056960 KB
+[2025-07-24 14:17:13 UTC] CPU Usage - Processo Server: 0.00%, CPU Totale Sistema: 88.30%, Memoria Server: 20549632 KB

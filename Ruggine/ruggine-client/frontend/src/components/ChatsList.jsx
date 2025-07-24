@@ -30,10 +30,10 @@ function ChatsList(props) {
                     // Carica i gruppi associati all'utente loggato
                     const response = await API.listUserGroups();
                     if (response.type === "UserGroups") {
-                        // response.groups è un array di gruppi, esempio: [{id, name, ...}, ...]
+                        // Mappa con il campo nome per i gruppi
                         const groups = response.groups.map((g) => ({
                             id: g.id,
-                            username: g.name  // usa "username" per mantenere la struttura, anche se è il nome del gruppo
+                            nome: g.nome
                         }));
                         setChats(groups);
                     } else {
@@ -53,8 +53,8 @@ function ChatsList(props) {
     return (
         <Container className={styles.chatsWrapper}>
             <p className={styles.chatsTitle}>Hello {props.username}</p>
-            <LogOutButton handleLogout={props.handleLogout}></LogOutButton>
-            <ChatTable chats={chats} />
+            <LogOutButton handleLogout={props.handleLogout} />
+            <ChatTable chats={chats} isGroupView={view === 'group'} />
 
             {/* Barra selezione User / Group */}
             <div className={styles.switchBar}>
@@ -76,24 +76,58 @@ function ChatsList(props) {
     );
 }
 
-function ChatTable({ chats }) {
+function ChatTable({ chats, isGroupView }) {
     return (
         <Table className={styles.table}>
             <thead>
                 <tr>
-                    <th>Contatti</th>
+                    <th>{isGroupView ? "Gruppi" : "Contatti"}</th>
                 </tr>
             </thead>
             <tbody>
                 {chats.map((chat) => (
-                    <ChatRow chat={chat} key={chat.id} />
+                    <ChatRow chat={chat} key={chat.id} isGroupView={isGroupView} />
                 ))}
             </tbody>
         </Table>
     );
 }
 
-function ChatRow({ chat }) {
+function ChatRow({ chat, isGroupView }) {
+    const handleDelete = () => console.log("delete group", chat.id);
+    const handleLeave = () => console.log("leave group", chat.id);
+    const handlePeople = () => console.log("manage people", chat.id);
+
+    if (isGroupView) {
+        return (
+            <tr>
+                <td className={styles.groupRow}>
+                    <span className={styles.groupName}>{chat.nome}</span>
+                    <div className={styles.actionButtons}>
+                        <button
+                            className={`${styles.actionBtn} ${styles.deleteBtn}`}
+                            onClick={handleDelete}
+                        >
+                            <i className="bi bi-trash3"></i>
+                        </button>
+                        <button
+                            className={`${styles.actionBtn} ${styles.leaveBtn}`}
+                            onClick={handleLeave}
+                        >
+                            <i className="bi bi-box-arrow-right"></i>
+                        </button>
+                        <button
+                            className={`${styles.actionBtn} ${styles.peopleBtn}`}
+                            onClick={handlePeople}
+                        >
+                            <i className="bi bi-people"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        );
+    }
+
     return (
         <tr>
             <td>
