@@ -32,24 +32,28 @@ function Chat(props) {
 
     return (
         <div>
-            <Link to="/chats"><i class="bi bi-arrow-left-circle"></i></Link>
-            <h2>Chat con utente {recipientId}</h2>
-            <ul>
-                {messages.map((msg) => {
-                    const isMine = parseInt(msg.sender_id) === parseInt(props.userId); // confronto corretto
-                    return (
-                        <li
-                            key={msg.message_id}
-                            style={{ textAlign: isMine ? "right" : "left" }}
-                        >
-                            <strong>{isMine ? "Tu" : msg.sender_name}:</strong> {msg.content}
-                            <br />
-                            <em>{msg.timestamp}</em>
-                        </li>
-                    );
-                })}
-            </ul>
-
+            <div>
+                <Link to="/chats"><i class="bi bi-arrow-left-circle"></i></Link>
+                <h2>Chat con utente {recipientId}</h2>
+                <ul>
+                    {messages.map((msg) => {
+                        const isMine = parseInt(msg.sender_id) === parseInt(props.userId); // confronto corretto
+                        return (
+                            <li
+                                key={msg.message_id}
+                                style={{ textAlign: isMine ? "right" : "left" }}
+                            >
+                                <strong>{isMine ? "Tu" : msg.sender_name}:</strong> {msg.content}
+                                <br />
+                                <em>{msg.timestamp}</em>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </div>
+            <div>
+                <input type="text"></input><i class="bi bi-send"></i>
+            </div>
         </div>
     );
 }
