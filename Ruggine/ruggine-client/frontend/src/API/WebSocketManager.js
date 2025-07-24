@@ -110,6 +110,15 @@ class WebSocketManager {
         return response;
     }
 
+    async listAllGroupMembers(groupId){
+        const message = {
+            type: "RequestGroupMembers",
+            group_id: groupId,
+        };
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
     close() {
         if (this.socket) {
             this.socket.close();

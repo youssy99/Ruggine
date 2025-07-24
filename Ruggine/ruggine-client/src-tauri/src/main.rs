@@ -9,6 +9,7 @@ fn main() {
             api::list_all_users_except,
             api::send_message,
             api::list_all_user_groups,
+            api::list_all_group_members,
             // puoi aggiungere altri comandi qui
         ])
         .run(tauri::generate_context!())

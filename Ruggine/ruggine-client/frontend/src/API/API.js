@@ -37,16 +37,13 @@ const API = {
 
   listAllUsersExcept: async (userId) => {
     const response = await wsManager.listAllUsersExcept(userId);
-    console.log(response);
     return response;
   },
 
   listUserGroups: async () => {
     const response = await wsManager.listUserGroups();
-    console.log(response);
     return response;
   },
-
 
   getMessages: async (request) => {
     const response = await wsManager.getMessages(request);
@@ -60,6 +57,11 @@ const API = {
 
   listAllUserGroups: async () => {
     const response = await wsManager.listAllUserGroups();
+    return response;
+  },
+
+  listAllGroupMembers: async(groupId) => {
+    const response = await wsManager.listAllGroupMembers(groupId);
     return response;
   },
 

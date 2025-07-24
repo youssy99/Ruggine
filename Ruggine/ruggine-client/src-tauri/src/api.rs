@@ -1,7 +1,7 @@
 use anyhow::Result;
 use ruggine_client::client_gui::{
     get_messages_via_ws, login_via_ws, logout_via_ws, request_all_user_groups_via_ws,
-    request_all_users_via_ws, send_message_via_ws, signup_via_ws,
+    request_all_users_via_ws, send_message_via_ws, signup_via_ws, request_all_group_members_via_ws
 };
 use ruggine_models::{GetMessagesRequest, IncomingMessage, ServerResponse};
 use sqlx::{Row, SqlitePool};
@@ -64,4 +64,9 @@ pub async fn send_message(incomingMessage: IncomingMessage) -> Result<ServerResp
 #[command]
 pub async fn list_all_user_groups() -> Result<ServerResponse, String> {
     request_all_user_groups_via_ws().await
+}
+
+#[command]
+pub async fn list_all_group_members(groupId: i64) -> Result<ServerResponse, String> {
+    request_all_group_members_via_ws(groupId).await
 }
