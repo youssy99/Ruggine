@@ -19,7 +19,7 @@ pub enum MessageType {
 
     GetMessages { request: GetMessagesRequest },
     RequestGroupMembers { group_id: i64 },
-    RemoveMember { group_id: i64, user_name: String },
+    RemoveMember { group_id: i64, user_id: i64 },
     DeleteGroup { group_id: i64 },
     LeaveGroup { group_id: i64 },
     RequestUserGroups,
@@ -76,6 +76,11 @@ pub enum ServerResponse {
     InviteRejected { group_id: i64, group_name: String, message: String },
     AllUsers { users: Vec<(i64, String)> }, //tranne l'utente stesso
     LogoutResponse { message: String },
+    /// Notifica che il proprietario del gruppo è cambiato
+    GroupOwnerChanged {
+        group_info: UserGroupInfo,
+        message: String,
+    },
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

@@ -20,6 +20,7 @@ anyhow = "1.0"
 argon2 = "0.5"
 rand_core = "0.6"
 password-hash = "0.5"
+rand = "0.8"
 
 [lib]
 name = "ruggine_server"

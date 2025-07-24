@@ -26,6 +26,8 @@ use ruggine_models::{
     GetMessagesRequest, IncomingMessage, MessageType, OutgoingMessage, PersistentMessage,
     ServerResponse,
 };
+use rand::seq::SliceRandom;
+use rand::thread_rng;
 
 #[derive(Debug, Clone)]
 pub struct UserInfo {
@@ -514,35 +516,17 @@ async fn handle_connection(
                                             .await;
                                     }
                                 }
-                                MessageType::RemoveMember {
-                                    group_id,
-                                    user_name,
-                                } => {
-                                    if user_name.trim().is_empty() {
-                                        send_error(
-                                            write.clone(),
-                                            "400|Il nome utente da rimuovere non può essere vuoto",
-                                        )
-                                        .await;
-                                        continue;
-                                    }
+                                MessageType::RemoveMember { group_id, user_id } => {
                                     if let Some(ref _username_val) = username {
-                                        // Ottieni il nome del gruppo per il messaggio
-                                        let group_name = match get_group_name_by_id(&db, group_id)
-                                            .await
-                                        {
+                                        
+                                        let group_name = match get_group_name_by_id(&db, group_id).await {
                                             Ok(Some(name)) => name,
                                             Ok(None) => {
-                                                send_error(write.clone(), "404|Gruppo non trovato")
-                                                    .await;
+                                                send_error(write.clone(), "404|Gruppo non trovato").await;
                                                 continue;
                                             }
                                             Err(e) => {
-                                                send_error(
-                                                    write.clone(),
-                                                    &format!("500|Errore: {}", e),
-                                                )
-                                                .await;
+                                                send_error(write.clone(), &format!("500|Errore: {}", e)).await;
                                                 continue;
                                             }
                                         };
@@ -558,9 +542,14 @@ async fn handle_connection(
                                             send_error(write.clone(), "403|Solo il proprietario del gruppo può rimuovere utenti").await;
                                             continue;
                                         }
+                                        // Impedisco al proprietario di rimuovere se stesso
+                                        if user_id == owner_id {
+                                            send_error(write.clone(), "403|Il proprietario non può rimuovere se stesso dal gruppo. Lascia il gruppo se vuoi uscire.").await;
+                                            continue;
+                                        }
                                         
-                                        match remove_user_from_group(&db, group_id, &user_name).await {
-                                            Ok(removed_user_id) => {
+                                        match remove_user_from_group(&db, group_id, user_id).await {
+                                            Ok(user_name) => {
                                                 let response =
                                                     ServerResponse::UserRemovedFromGroup {
                                                         group_id,
@@ -590,17 +579,17 @@ async fn handle_connection(
                                                 ) {
                                                     let users_read = users.read().await;
                                                     if let Some((_info, tx)) =
-                                                        users_read.get(&removed_user_id)
+                                                        users_read.get(&user_id)
                                                     {
                                                         if let Err(e) = tx.send(WsMessage::Text(
                                                             notification_json.clone(),
                                                         )) {
-                                                            eprintln!("Errore invio notifica rimozione a {}: {}", removed_user_id, e);
+                                                            eprintln!("Errore invio notifica rimozione a {}: {}", user_id, e);
                                                         } else {
-                                                            println!("Notifica rimozione inviata a {}: {}", removed_user_id, notification_json);
+                                                            println!("Notifica rimozione inviata a {}: {}", user_id, notification_json);
                                                         }
                                                     } else {
-                                                        println!("Utente rimosso {} non connesso, impossibile inviare notifica", removed_user_id);
+                                                        println!("Utente rimosso {} non connesso, impossibile inviare notifica", user_id);
                                                     }
                                                 } else {
                                                     eprintln!(
@@ -760,25 +749,107 @@ async fn handle_connection(
                                 }
                                 MessageType::LeaveGroup { group_id } => {
                                     if let Some(ref _username_val) = username {
-                                        // Ottieni il nome del gruppo per il messaggio
-                                        let group_name = match get_group_name_by_id(&db, group_id)
-                                            .await
-                                        {
+                                        
+                                        let group_name = match get_group_name_by_id(&db, group_id).await {
                                             Ok(Some(name)) => name,
                                             Ok(None) => {
-                                                send_error(write.clone(), "404|Gruppo non trovato")
-                                                    .await;
+                                                send_error(write.clone(), "404|Gruppo non trovato").await;
                                                 continue;
                                             }
                                             Err(e) => {
-                                                send_error(
-                                                    write.clone(),
-                                                    &format!("500|Errore: {}", e),
-                                                )
-                                                .await;
+                                                send_error(write.clone(), &format!("500|Errore: {}", e)).await;
                                                 continue;
                                             }
                                         };
+                                        // Controlla se l'utente è il proprietario
+                                        let owner_id = match crate::database::get_group_owner(&db, group_id).await {
+                                            Ok(id) => id,
+                                            Err(e) => {
+                                                send_error(write.clone(), &format!("500|Errore DB: {}", e)).await;
+                                                continue;
+                                            }
+                                        };
+                                        if owner_id == id_utente {
+                                            // Il proprietario sta lasciando il gruppo
+                                            let members = match crate::database::get_group_members(&db, group_id).await {
+                                                Ok((_gid, m)) => m,
+                                                Err(e) => {
+                                                    send_error(write.clone(), &format!("500|Errore membri: {}", e)).await;
+                                                    continue;
+                                                }
+                                            };
+                                            // Rimuovi il proprietario dalla lista membri
+                                            let mut remaining: Vec<(i64, String)> = members.into_iter().filter(|(uid,_)| *uid != id_utente).collect();
+                                            if remaining.is_empty() {
+                                                // Era l'unico membro: cancella il gruppo
+                                                match crate::database::delete_group_by_id(&db, group_id).await {
+                                                    Ok(()) => {
+                                                        let response = ServerResponse::GroupDeleted {
+                                                            group_id,
+                                                            group_name: group_name.clone(),
+                                                            message: format!("Il gruppo '{}' è stato cancellato perché non ha più membri.", group_name),
+                                                        };
+                                                        if let Ok(json) = serde_json::to_string(&response) {
+                                                            let mut w = write.lock().await;
+                                                            let _ = w.send(Message::Text(json)).await;
+                                                        }
+                                                    }
+                                                    Err(e) => {
+                                                        send_error(write.clone(), &format!("500|Errore cancellazione gruppo: {}", e)).await;
+                                                    }
+                                                }
+                                                continue;
+                                            } else {
+                                                // Scegli nuovo proprietario casuale
+                                                let (new_owner_id, new_owner_name) = remaining.choose(&mut rand::thread_rng()).unwrap().clone();
+                                                // Aggiorna il proprietario nel DB
+                                                if let Err(e) = crate::database::cambia_proprietario_gruppo(&db, group_id, new_owner_id).await {
+                                                    send_error(write.clone(), &format!("500|Errore cambio proprietario: {}", e)).await;
+                                                    continue;
+                                                }
+                                                // Rimuovi il proprietario uscente dal gruppo
+                                                if let Err(e) = crate::database::leave_group_by_id(&db, id_utente, group_id).await {
+                                                    send_error(write.clone(), &format!("500|Errore uscita gruppo: {}", e)).await;
+                                                    continue;
+                                                }
+                                                // Prepara UserGroupInfo
+                                                let group_info = ruggine_models::UserGroupInfo {
+                                                    group_id,
+                                                    group_name: group_name.clone(),
+                                                    owner_id: new_owner_id,
+                                                    owner_name: new_owner_name.clone(),
+                                                };
+                                                let notify = ServerResponse::GroupOwnerChanged {
+                                                    group_info: group_info.clone(),
+                                                    message: format!("Sei il nuovo proprietario del gruppo '{}'!", group_name),
+                                                };
+                                                let notify_others = ServerResponse::GroupOwnerChanged {
+                                                    group_info: group_info.clone(),
+                                                    message: format!("{} è il nuovo proprietario del gruppo '{}'!", new_owner_name, group_name),
+                                                };
+                                                // Notifica real-time a tutti i membri connessi (incluso nuovo owner)
+                                                let users_map = users.read().await;
+                                                for (uid, (_info, tx)) in users_map.iter() {
+                                                    if *uid == new_owner_id {
+                                                        let _ = tx.send(WsMessage::Text(serde_json::to_string(&notify).unwrap()));
+                                                    } else if remaining.iter().any(|(mid,_)| *mid == *uid) {
+                                                        let _ = tx.send(WsMessage::Text(serde_json::to_string(&notify_others).unwrap()));
+                                                    }
+                                                }
+                                                // Risposta al mittente (proprietario uscente)
+                                                let response = ServerResponse::GroupLeft {
+                                                    group_id,
+                                                    group_name: group_name.clone(),
+                                                    message: format!("Hai abbandonato il gruppo '{}' e il nuovo proprietario è {}.", group_name, new_owner_name),
+                                                };
+                                                if let Ok(json) = serde_json::to_string(&response) {
+                                                    let mut w = write.lock().await;
+                                                    let _ = w.send(Message::Text(json)).await;
+                                                }
+                                                continue;
+                                            }
+                                        }
+                                        // Caso normale: non era il proprietario
                                         match leave_group_by_id(&db, id_utente, group_id).await {
                                             Ok(()) => {
                                                 let response = ServerResponse::GroupLeft {
@@ -796,23 +867,14 @@ async fn handle_connection(
                                             }
                                             Err(e) => {
                                                 if let sqlx::Error::RowNotFound = e {
-                                                    send_error(
-                                                        write.clone(),
-                                                        "409|Non sei membro del gruppo",
-                                                    )
-                                                    .await;
+                                                    send_error(write.clone(), "409|Non sei membro del gruppo").await;
                                                 } else {
-                                                    send_error(
-                                                        write.clone(),
-                                                        &format!("500|Errore: {}", e),
-                                                    )
-                                                    .await;
+                                                    send_error(write.clone(), &format!("500|Errore: {}", e)).await;
                                                 }
                                             }
                                         }
                                     } else {
-                                        send_error(write.clone(), "401|Utente non autenticato")
-                                            .await;
+                                        send_error(write.clone(), "401|Utente non autenticato").await;
                                     }
                                 }
                                 MessageType::RequestUserGroups => {
@@ -993,32 +1055,27 @@ async fn handle_connection(
                                     }
                                 }
                                 MessageType::LogoutRequest => {
-                                // Se l'utente non è autenticato, errore
-                                if id_utente == -1 {
-                                    send_error(
-                                        write.clone(),
-                                        "401|Non sei autenticato, impossibile eseguire logout",
-                                    )
-                                    .await;
-                                    continue;
+                                    if let Some(ref _username_val) = username {
+                                        {
+                                            let mut users_guard = users.write().await;
+                                            users_guard.remove(&id_utente);
+                                        }
+                                        info!("Logout eseguito per l'utente {}", id_utente);
+                                        let response = ServerResponse::LogoutResponse {
+                                            message: "Logout eseguito con successo.".into(),
+                                        };
+                                        let json = serde_json::to_string(&response).unwrap();
+                                        let mut w = write.lock().await;
+                                        let _ = w.send(Message::Text(json)).await;
+                                        break; // Chiude la connessione WebSocket
+                                    } else {
+                                        send_error(
+                                            write.clone(),
+                                            "401|Utente non autenticato, impossibile eseguire logout",
+                                        ).await;
+                                        continue;
+                                    }
                                 }
-
-                                {
-                                    let mut users_guard = users.write().await;
-                                    users_guard.remove(&id_utente);
-                                }
-
-                                info!("Logout eseguito per l'utente {}", id_utente);
-
-                                let response = ServerResponse::LogoutResponse {
-                                    message: "Logout eseguito con successo.".into(),
-                                };
-                                let json = serde_json::to_string(&response).unwrap();
-                                let mut w = write.lock().await;
-                                let _ = w.send(Message::Text(json)).await;
-
-                                break; // Chiude la connessione WebSocket
-                            }
 
                                 _ => {
                                     send_error(write.clone(), "400|Tipo messaggio non gestito")
