@@ -198,3 +198,171 @@ pub async fn request_all_group_members_via_ws(groupId: i64) -> Result<ServerResp
         Err("Nessuna risposta dal server.".to_string())
     }
 }
+
+pub async fn request_leave_group_via_ws(groupId: i64) -> Result<ServerResponse, String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+    let (mut write, mut read) = ws_stream.split();
+
+    let msg = MessageType::LeaveGroup { group_id: groupId };
+    let json = serde_json::to_string(&msg).unwrap();
+
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+        Ok(parsed)
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}
+
+pub async fn request_delete_group_via_ws(groupId: i64) -> Result<ServerResponse, String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+    let (mut write, mut read) = ws_stream.split();
+
+    let msg = MessageType::DeleteGroup { group_id: groupId };
+    let json = serde_json::to_string(&msg).unwrap();
+
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+        Ok(parsed)
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}
+
+pub async fn request_create_group_via_ws(groupName: String) -> Result<ServerResponse, String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+    let (mut write, mut read) = ws_stream.split();
+
+    let msg = MessageType::CreateGroup { group_name: groupName };
+    let json = serde_json::to_string(&msg).unwrap();
+
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+        Ok(parsed)
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}
+
+pub async fn request_invite_user_via_ws(username: String, groupId: i64) -> Result<ServerResponse, String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+    let (mut write, mut read) = ws_stream.split();
+
+    let msg = MessageType::Invite { username: username, group_id: groupId };
+    let json = serde_json::to_string(&msg).unwrap();
+
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+        Ok(parsed)
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}
+
+pub async fn request_join_group_via_ws(groupId: i64) -> Result<ServerResponse, String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+    let (mut write, mut read) = ws_stream.split();
+
+    let msg = MessageType::JoinGroup { group_id: groupId };
+    let json = serde_json::to_string(&msg).unwrap();
+
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+        Ok(parsed)
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}
+
+pub async fn request_remove_member_via_ws(groupId: i64, userId: i64) -> Result<ServerResponse, String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+    let (mut write, mut read) = ws_stream.split();
+
+    let msg = MessageType::RemoveMember { group_id: groupId, user_id: userId };
+    let json = serde_json::to_string(&msg).unwrap();
+
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+        Ok(parsed)
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}
+
+pub async fn request_all_pending_invites_via_ws() -> Result<ServerResponse, String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+    let (mut write, mut read) = ws_stream.split();
+
+    let msg = MessageType::RequestPendingInvites;
+    let json = serde_json::to_string(&msg).unwrap();
+
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+        Ok(parsed)
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}
+
+pub async fn request_reject_invite_via_ws(groupId: i64) -> Result<ServerResponse, String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+    let (mut write, mut read) = ws_stream.split();
+
+    let msg = MessageType::RejectInvite { group_id: groupId };
+    let json = serde_json::to_string(&msg).unwrap();
+
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+        Ok(parsed)
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}

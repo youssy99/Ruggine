@@ -60,8 +60,48 @@ const API = {
     return response;
   },
 
-  listAllGroupMembers: async(groupId) => {
+  listAllGroupMembers: async (groupId) => {
     const response = await wsManager.listAllGroupMembers(groupId);
+    return response;
+  },
+
+  leaveGroup: async (groupId) => {
+    const response = await wsManager.leaveGroup(groupId);
+    return response;
+  },
+
+  deleteGroup: async (groupId) => {
+    const response = await wsManager.deleteGroup(groupId);
+    return response;
+  },
+
+  createGroup: async(groupName) => {
+    const response = await wsManager.createGroup(groupName);
+    return response;
+  },
+
+  inviteUser: async(username, groupId) => {
+    const response = await wsManager.inviteUser(username, groupId);
+    return response;
+  },
+
+  joinGroup: async(groupId) => {
+    const response = await wsManager.joinGroup(groupId);
+    return response;
+  },
+
+  removeMember: async(groupId, userId) => {
+    const response = await wsManager.removeMember(groupId, userId);
+    return response;
+  },
+
+  listAllPendingInvites: async() => {
+    const response = await wsManager.listAllPendingInvites();
+    return response;
+  },
+
+  rejectInvite: async(groupId) => {
+    const response = await wsManager.rejectInvite(groupId);
     return response;
   },
 

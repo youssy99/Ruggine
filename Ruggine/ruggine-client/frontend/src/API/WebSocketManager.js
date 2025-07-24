@@ -48,7 +48,7 @@ class WebSocketManager {
         return response;
     }
 
-    async signup(username, password){
+    async signup(username, password) {
         const message = {
             type: "RegisterRequest",
             username,
@@ -58,7 +58,7 @@ class WebSocketManager {
         return response;
     }
 
-    async logout(){
+    async logout() {
         const message = {
             type: "LogoutRequest",
         };
@@ -80,8 +80,8 @@ class WebSocketManager {
             type: "RequestUserGroups",
         };
         const response = await this.sendMessage(message);
-    return response;
-}
+        return response;
+    }
 
 
     async getMessages(request) {
@@ -93,7 +93,7 @@ class WebSocketManager {
         return response;
     }
 
-    async sendMsg(incomingMessage){
+    async sendMsg(incomingMessage) {
         const message = {
             type: "Text",
             message: incomingMessage,
@@ -102,7 +102,7 @@ class WebSocketManager {
         return response;
     }
 
-    async listAllUserGroups(){
+    async listAllUserGroups() {
         const message = {
             type: "RequestUserGroups",
         };
@@ -110,11 +110,84 @@ class WebSocketManager {
         return response;
     }
 
-    async listAllGroupMembers(groupId){
+    async listAllGroupMembers(groupId) {
         const message = {
             type: "RequestGroupMembers",
             group_id: groupId,
         };
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
+    async leaveGroup(groupId) {
+        const message = {
+            type: "LeaveGroup",
+            group_id: groupId,
+        };
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
+    async deleteGroup(groupId) {
+        const message = {
+            type: "DeleteGroup",
+            group_id: groupId,
+        };
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
+    async createGroup(groupName) {
+        const message = {
+            type: "CreateGroup",
+            group_name: groupName,
+        };
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
+    async inviteUser(username, groupId) {
+        const message = {
+            type: "Invite",
+            username: username,
+            group_id: groupId,
+        }
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
+    async joinGroup(groupId){
+        const message = {
+            type: "JoinGroup",
+            group_id: groupId,
+        }
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
+    async removeMember(groupId, userId){
+        const message = {
+            type: "RemoveMember",
+            group_id: groupId,
+            user_id: userId,
+        }
+        const response = await this.sendMessage(message);
+        return response;
+    }
+    
+    async listAllPendingInvites(){
+        const message = {
+            type: "RequestPendingInvites",
+        }
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
+    async rejectInvite(groupId){
+        const message = {
+            type: "RejectInvite",
+            group_id: groupId,
+        }
         const response = await this.sendMessage(message);
         return response;
     }
