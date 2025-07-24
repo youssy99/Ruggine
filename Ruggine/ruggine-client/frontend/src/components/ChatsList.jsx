@@ -3,18 +3,19 @@ import API from '../API/API.js';
 import { Container, Table } from "react-bootstrap";
 import { Link } from "react-router";
 import styles from '../styles/chatsList.module.css';
+import { LogOutButton } from './Auth.jsx';
 
-function ChatsList({ userId, username }) {
+function ChatsList(props) {
     const [chats, setChats] = useState([]);
     const [view, setView] = useState('user'); // di default 'user'
 
     useEffect(() => {
         const loadChats = async () => {
-            if (!userId) return;
+            if (!props.userId) return;
 
             try {
                 if (view === 'user') {
-                    const response = await API.listAllUsersExcept(userId);
+                    const response = await API.listAllUsersExcept(props.userId);
                     if (response.type === "AllUsers") {
                         const users = response.users.map(([id, username]) => ({
                             id,
@@ -47,11 +48,12 @@ function ChatsList({ userId, username }) {
         };
 
         loadChats();
-    }, [userId, view]);
+    }, [props.userId, view]);
 
     return (
         <Container className={styles.chatsWrapper}>
-            <p className={styles.chatsTitle}>Hello {username}</p>
+            <p className={styles.chatsTitle}>Hello {props.username}</p>
+            <LogOutButton handleLogout={props.handleLogout}></LogOutButton>
             <ChatTable chats={chats} />
 
             {/* Barra selezione User / Group */}
@@ -95,7 +97,7 @@ function ChatRow({ chat }) {
     return (
         <tr>
             <td>
-                <Link to={`/chats/${chat.id}`} className={styles.link}>
+                <Link to={`/chats/${chat.id}`} state={{ username: chat.username }} className={styles.link}>
                     {chat.username}
                 </Link>
             </td>

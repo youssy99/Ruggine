@@ -1,5 +1,5 @@
 use anyhow::Result;
-use ruggine_client::client_gui::{login_via_ws, signup_via_ws, request_all_users_via_ws, get_messages_via_ws, send_message_via_ws};
+use ruggine_client::client_gui::{login_via_ws, signup_via_ws, request_all_users_via_ws, get_messages_via_ws, send_message_via_ws, logout_via_ws};
 use ruggine_models::{GetMessagesRequest, IncomingMessage, ServerResponse};
 use sqlx::{Row, SqlitePool};
 use tauri::command;
@@ -37,6 +37,11 @@ pub async fn signup(username: String, password: String) -> Result<LoginResult, S
     } else {
         Err("Signup fallito: risposta inattesa.".to_string())
     }
+}
+
+#[command]
+pub async fn logout() ->Result<ServerResponse,String>{
+    logout_via_ws().await
 }
 
 #[command]

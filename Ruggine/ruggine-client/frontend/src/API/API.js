@@ -30,6 +30,11 @@ const API = {
     }
   },
 
+  logout: async() =>{
+    const response = await wsManager.logout();
+    return response;
+  },
+
   listAllUsersExcept: async (userId) => {
     const response = await wsManager.listAllUsersExcept(userId);
     console.log(response);

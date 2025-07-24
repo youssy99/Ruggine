@@ -29,9 +29,8 @@ html, body {
 
 }
 
-
 .chatsTitle {
-  text-align: center;
+  text-align: left;
   margin-bottom: 1.5rem;
   font-size: 2rem; /* più grande */
   font-weight: bold;

@@ -58,6 +58,14 @@ class WebSocketManager {
         return response;
     }
 
+    async logout(){
+        const message = {
+            type: "LogoutRequest",
+        };
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
     async listAllUsersExcept(userId) {
         const message = {
             type: "RequestAllUsers",

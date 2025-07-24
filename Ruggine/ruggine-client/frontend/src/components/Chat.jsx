@@ -1,14 +1,17 @@
 import { useEffect, useState, useRef } from "react";
+import { useLocation } from "react-router";
 import { Link } from "react-router";
 import { useParams } from "react-router";
 import API from "../API/API.js";
 import styles from "../styles/chat.module.css";
 
 function Chat(props) {
+  const location = useLocation();
   const { recipientId } = useParams();
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const messagesEndRef = useRef(null);  // 1. ref per lo scroll
+  const recipientUsername = location.state?.username || "Sconosciuto";
 
   useEffect(() => {
     const loadMessages = async () => {
@@ -27,7 +30,7 @@ function Chat(props) {
       }
     };
     loadMessages();
-  }, [recipientId]);
+  }, [recipientId, messages]);
 
   // 2. Effettua lo scroll verso il basso ogni volta che cambia messages
   useEffect(() => {
@@ -80,7 +83,7 @@ function Chat(props) {
       <Link to="/chats">
         <i className={`bi bi-arrow-left-circle ${styles.backIcon}`}></i>
       </Link>
-      <h2 className={styles.headerTitle}>Chat con utente {recipientId}</h2>
+      <h2 className={styles.headerTitle}>{recipientUsername}</h2>
     </div>
 
     {/* LISTA MESSAGGI */}

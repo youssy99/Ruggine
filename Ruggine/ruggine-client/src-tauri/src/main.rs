@@ -5,6 +5,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             api::login,
             api::signup,
+            api::logout,
             api::list_all_users_except,
             api::send_message,
             // puoi aggiungere altri comandi qui
