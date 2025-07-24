@@ -52,8 +52,12 @@ function ChatsList(props) {
 
     return (
         <Container className={styles.chatsWrapper}>
-            <p className={styles.chatsTitle}>Hello {props.username}</p>
-            <LogOutButton handleLogout={props.handleLogout} />
+             <div className={styles.headerRow}>
+                <p className={styles.chatsTitle}>Hello {props.username}</p>
+                <LogOutButton handleLogout={props.handleLogout} />
+            </div>
+            
+            
             <ChatTable chats={chats} isGroupView={view === 'group'} />
 
             {/* Barra selezione User / Group */}

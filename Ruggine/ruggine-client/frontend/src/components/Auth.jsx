@@ -3,6 +3,7 @@ import { useLocation } from "react-router";
 import { Button, Form, Row, Col, Alert } from "react-bootstrap";
 import { Link } from "react-router";
 import style from "../styles/login.module.css";
+import styles from '../styles/chatsList.module.css';  
 
 // Componente che si occupa del login. L’utente inserisce username e password e il form viene processato usando una funzione asincrona.
 // Se il login fallisce, viene mostrato un messaggio di errore. Durante il login, il bottone viene disabilitato e si mostra un messaggio di attesa.
@@ -85,7 +86,13 @@ function LoginForm(props) {
 
 function LogOutButton(props) {
     return (
-        <Button variant="outline-light" onClick={props.handleLogout}>Logout</Button>
+        <Button
+            className={styles.logoutButton}
+            onClick={props.handleLogout}
+            type="button"
+        >
+            Logout
+        </Button>
     );
 }
 

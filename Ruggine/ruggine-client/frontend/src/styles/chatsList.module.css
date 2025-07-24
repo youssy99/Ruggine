@@ -165,3 +165,37 @@ html, body {
     transform: scale(1.08);
     filter: brightness(1.2);
 }
+
+
+
+/* Contenitore flessibile per testo e bottone */
+.headerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+/* Stile del bottone logout: verde con testo nero in grassetto */
+.logoutButton {
+  background-color: #00cc44 !important; /* verde più acceso */
+  color: black !important;
+  font-weight: bold;       /* grassetto */
+  font-size: 1.1rem;      /* testo più grande */
+  border: none !important;
+  padding: 0.5rem 1rem;
+  height: 2.5rem;         /* leggermente più alto */
+  cursor: pointer;
+  border-radius: 0.3rem;
+  transition: background-color 0.3s ease;
+  font-family: inherit;
+}
+
+.logoutButton:hover,
+.logoutButton:focus {
+  background-color: #00b33c !important; /* hover ancora più acceso */
+  color: black !important;
+  outline: none;
+  box-shadow: none;
+}
+
