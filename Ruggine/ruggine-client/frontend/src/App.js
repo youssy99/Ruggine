@@ -66,6 +66,8 @@ function App() {
       <Route path="/signup" element={<LoginForm handleSignUp={handleSignUp} />} />
       <Route path="/chats" element={<ChatsList userId={user.userId} username={user.username} handleLogout={handleLogout}/>} />
       <Route path="/chats/:recipientId" element={<Chat userId={user.userId} />} />
+      <Route path="/groups" element={<ChatsList userId={user.userId} username={user.username} handleLogout={handleLogout}/>} />
+      <Route path="/groups/:groupId" element={<Chat userId={user.userId}/>} />
     </Routes>
   );
 }

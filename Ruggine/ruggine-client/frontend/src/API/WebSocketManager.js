@@ -102,6 +102,14 @@ class WebSocketManager {
         return response;
     }
 
+    async listAllUserGroups(){
+        const message = {
+            type: "RequestUserGroups",
+        };
+        const response = await this.sendMessage(message);
+        return response;
+    }
+
     close() {
         if (this.socket) {
             this.socket.close();

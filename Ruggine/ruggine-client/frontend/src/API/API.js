@@ -30,7 +30,7 @@ const API = {
     }
   },
 
-  logout: async() =>{
+  logout: async () => {
     const response = await wsManager.logout();
     return response;
   },
@@ -42,10 +42,10 @@ const API = {
   },
 
   listUserGroups: async () => {
-  const response = await wsManager.listUserGroups();
-  console.log(response);
-  return response;
-},
+    const response = await wsManager.listUserGroups();
+    console.log(response);
+    return response;
+  },
 
 
   getMessages: async (request) => {
@@ -53,8 +53,13 @@ const API = {
     return response;
   },
 
-  sendMessage: async(incomingMessage) => {
+  sendMessage: async (incomingMessage) => {
     const response = await wsManager.sendMsg(incomingMessage);
+    return response;
+  },
+
+  listAllUserGroups: async () => {
+    const response = await wsManager.listAllUserGroups();
     return response;
   },
 

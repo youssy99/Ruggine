@@ -156,3 +156,24 @@ pub async fn send_message_via_ws(
         Err("Nessuna risposta dal server.".to_string())
     }
 }
+
+pub async fn request_all_user_groups_via_ws() -> Result<ServerResponse, String> {
+    let url = Url::parse("ws://127.0.0.1:8080").map_err(|e| e.to_string())?;
+    let (ws_stream, _) = connect_async(url).await.map_err(|e| e.to_string())?;
+    let (mut write, mut read) = ws_stream.split();
+
+    let msg = MessageType::RequestUserGroups;
+    let json = serde_json::to_string(&msg).unwrap();
+
+    write
+        .send(Message::Text(json))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if let Some(Ok(Message::Text(resp))) = read.next().await {
+        let parsed: ServerResponse = serde_json::from_str(&resp).map_err(|e| e.to_string())?;
+        Ok(parsed)
+    } else {
+        Err("Nessuna risposta dal server.".to_string())
+    }
+}
