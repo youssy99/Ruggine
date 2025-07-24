@@ -4,36 +4,62 @@ import { useParams } from "react-router";
 import API from "../API/API.js";
 
 function Chat(props) {
-  const { recipientId } = useParams();
-  const [messages, setMessages] = useState([]);
 
-  useEffect(() => {
-    const loadMessages = async () => {
-      const response = await API.getMessages({
-        group_id: null,
-        recipient_id: parseInt(recipientId),
-        before: null,
-        before_id: null,
-        limit: 50,
-      });
-      if (response.type === "MessageHistory") {
-        // Ordina i messaggi per timestamp crescente
-        const sortedMessages = response.messages.sort(
-          (a, b) => new Date(a.timestamp) - new Date(b.timestamp)
-        );
-        setMessages(sortedMessages);
-      }
+    const { recipientId } = useParams();
+    const [messages, setMessages] = useState([]);
+    const [text, setText] = useState("");
+
+    useEffect(() => {
+        const loadMessages = async () => {
+            console.log(props.userId);
+            console.log(recipientId);
+            const response = await API.getMessages({
+                group_id: null,
+                recipient_id: parseInt(recipientId),        // ID dell'altro utente
+                before: null,
+                before_id: null,
+                limit: 50
+            });
+            if (response.type === "MessageHistory") {
+                const messages = response.messages;
+                setMessages(messages);
+            }
+        }
+        loadMessages();
+    }, [recipientId]);
+
+    const handleChangeText = (e) => {
+        setText(e.target.value);
+    }
+
+    const handleSubmit = async () => {
+        if (text.trim() === "") return;
+
+        const incomingMessage = {
+            recipient_id: parseInt(recipientId),
+            group_id: null,
+            content: text,
+            timestamp: new Date().toISOString(),
+        };
+
+        try {
+            const response = await API.sendMessage(incomingMessage);
+            // Aggiungi il messaggio subito nella UI
+            const newMessage = {
+                ...incomingMessage,
+                sender_id: props.userId,
+                sender_name: "Tu",
+                message_id: Date.now(), // generato client-side come ID temporaneo
+            };
+
+            setMessages((prev) => [...prev, newMessage]);
+            setText(""); // pulisci il campo input
+            //console.log("Messaggio inviato con successo:", response);
+            setText("");
+        } catch (err) {
+            console.error("Errore invio messaggio:", err);
+        }
     };
-    loadMessages();
-  }, [recipientId]);
-
-  const formatTimestamp = (ts) => {
-    const d = new Date(ts);
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}, ${pad(
-      d.getHours()
-    )}:${pad(d.getMinutes())}`;
-  };
 
   return (
     <div
@@ -60,80 +86,35 @@ function Chat(props) {
 
         {/* Lista messaggi */}
         <div>
-          {messages.map((msg) => {
-            const isMine = parseInt(msg.sender_id) === parseInt(props.userId);
-            return (
-              <div
-                key={msg.message_id}
-                style={{
-                  textAlign: isMine ? "right" : "left",
-                  margin: "10px 0",
+            <div>
+                <Link to="/chats"><i class="bi bi-arrow-left-circle"></i></Link>
+                <h2>Chat con utente {recipientId}</h2>
+                <ul>
+                    {messages.map((msg) => {
+                        const isMine = parseInt(msg.sender_id) === parseInt(props.userId); // confronto corretto
+                        return (
+                            <li
+                                key={msg.message_id}
+                                style={{ textAlign: isMine ? "right" : "left" }}
+                            >
+                                <strong>{isMine ? "Tu" : msg.sender_name}:</strong> {msg.content}
+                                <br />
+                                <em>{msg.timestamp}</em>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </div>
+            <div>
+                <input type="text" id="inputMsg" onChange={handleChangeText} onKeyDown={(e) => {    // onKeyDown serve per far si che quando si preme il tasto "Enter" il messaggio viene inviato
+                    if (e.key === "Enter") {
+                        handleSubmit();
+                    }
                 }}
-              >
-                <div
-                  style={{
-                    display: "inline-block",
-                    backgroundColor: isMine ? "#1B4D3E" : "#2C6E49",
-                    padding: "10px",
-                    borderRadius: "10px",
-                    maxWidth: "60%",
-                    textAlign: "left",
-                    color: "#fff",
-                  }}
-                >
-                  <strong>{isMine ? "Tu" : msg.sender_name}:</strong> {msg.content}
-                  <br />
-                  <em style={{ fontSize: "0.75em", color: "#A6E3A1" }}>
-                    {formatTimestamp(msg.timestamp)}
-                  </em>
-                </div>
-              </div>
-            );
-          })}
+                    value={text}></input><i class="bi bi-send" onClick={handleSubmit}></i>
+            </div>
         </div>
-      </div>
-
-      {/* Barra invio messaggi leggermente più in su e larghezza 5/8 */}
-      <div
-        style={{
-          position: "fixed",
-          bottom: "10px", // un po’ più in alto dal fondo
-          left: "50%", // centro orizzontale
-          transform: "translateX(-50%)", // per centrare davvero
-          width: "62.5%", // 5/8 della larghezza
-          backgroundColor: "#EDEDED",
-          borderRadius: "10px",
-          padding: "8px 12px",
-          display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          boxShadow: "0 -2px 5px rgba(0,0,0,0.1)",
-          zIndex: 1000,
-        }}
-      >
-        <input
-          type="text"
-          placeholder="Scrivi un messaggio..."
-          style={{
-            flex: 1,
-            backgroundColor: "transparent",
-            color: "#111",
-            border: "none",
-            outline: "none",
-            fontSize: "1rem",
-          }}
-        />
-        <i
-          className="bi bi-send"
-          style={{
-            cursor: "pointer",
-            color: "#2C6E49",
-            fontSize: "1.2rem",
-          }}
-        />
-      </div>
-    </div>
-  );
+    );
 }
 
 export default Chat;

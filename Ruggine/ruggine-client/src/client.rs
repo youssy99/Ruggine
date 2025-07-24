@@ -318,20 +318,26 @@ pub async fn start_client() {
                 }
             };
 
-            print!("Nome utente da rimuovere: ");
+            print!("ID utente da rimuovere: ");
             io::stdout().flush().unwrap();
 
-            let user_name = match lines.next_line().await {
-                Ok(Some(name)) if !name.trim().is_empty() => name.trim().to_string(),
+            let user_id = match lines.next_line().await {
+                Ok(Some(id_str)) => match id_str.trim().parse::<i64>() {
+                    Ok(id) => id,
+                    Err(_) => {
+                        println!("ID utente non valido, riprova.");
+                        continue;
+                    }
+                },
                 _ => {
-                    println!("Nome utente non valido, riprova.");
+                    println!("ID utente non valido, riprova.");
                     continue;
                 }
             };
 
             let remove_msg = MessageType::RemoveMember {
                 group_id,
-                user_name: user_name.clone(),
+                user_id,
             };
 
             let json = serde_json::to_string(&remove_msg).unwrap();
@@ -339,7 +345,7 @@ pub async fn start_client() {
             if let Err(e) = write_lock.send(Message::Text(json)).await {
                 eprintln!("Errore invio RemoveMember: {}", e);
             } else {
-                println!("Richiesta di rimozione utente '{}' dal gruppo ID {} inviata.", user_name, group_id);
+                println!("Richiesta di rimozione utente con ID {} dal gruppo ID {} inviata.", user_id, group_id);
             }
         }
         "6" => {
@@ -640,6 +646,12 @@ pub async fn read_messages_task(
                         }
                         ServerResponse::LogoutResponse { message } => {
                             println!("\n🔒 Disconnesso: {}", message);
+                        }
+                        ServerResponse::GroupOwnerChanged { group_info, message } => {
+                            println!(
+                                "\n👑 {} (Gruppo ID: {}, Nome: '{}', Nuovo proprietario: [{}] {})",
+                                message, group_info.group_id, group_info.group_name, group_info.owner_id, group_info.owner_name
+                            );
                         }
                         _ => {
                             println!("📬 Messaggio generico: {:?}", resp);

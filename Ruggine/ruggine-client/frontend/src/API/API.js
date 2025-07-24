@@ -41,6 +41,11 @@ const API = {
     return response;
   },
 
+  sendMessage: async(incomingMessage) => {
+    const response = await wsManager.sendMsg(incomingMessage);
+    return response;
+  },
+
   disconnect: () => {
     wsManager.close();
   },

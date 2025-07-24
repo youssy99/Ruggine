@@ -3473,6 +3473,7 @@ dependencies = [
  "log",
  "once_cell",
  "password-hash",
+ "rand 0.8.5",
  "rand_core 0.6.4",
  "ruggine-models",
  "serde_json",

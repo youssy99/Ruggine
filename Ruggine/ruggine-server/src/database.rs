@@ -258,14 +258,14 @@ pub async fn get_group_members(
 pub async fn remove_user_from_group(
     pool: &SqlitePool,
     group_id: i64,
-    user_name: &str,
-) -> Result<i64, anyhow::Error> {
-    // Prendi l'id dell'utente
-    let user_id: i64 = sqlx::query_scalar("SELECT id FROM utenti WHERE username = ?")
-        .bind(user_name)
+    user_id: i64,
+) -> Result<String, anyhow::Error> {
+    // Prendi lo username dell'utente
+    let username: String = sqlx::query_scalar("SELECT username FROM utenti WHERE id = ?")
+        .bind(user_id)
         .fetch_optional(pool)
         .await?
-        .ok_or_else(|| anyhow::anyhow!("Utente '{}' non trovato", user_name))?;
+        .ok_or_else(|| anyhow::anyhow!("Utente con id '{}' non trovato", user_id))?;
 
     // Rimuovi la relazione utente-gruppo
     let result = sqlx::query("DELETE FROM utenti_gruppi WHERE utente_id = ? AND gruppo_id = ?")
@@ -275,10 +275,10 @@ pub async fn remove_user_from_group(
         .await?;
 
     if result.rows_affected() == 0 {
-        return Err(anyhow::anyhow!("L'utente '{}' non è membro del gruppo '{}'", user_name, group_id));
+        return Err(anyhow::anyhow!("L'utente con id '{}' non è membro del gruppo '{}'", user_id, group_id));
     }
 
-    Ok(user_id)
+    Ok(username)
 }
 
 pub async fn delete_group_by_id(
@@ -370,6 +370,16 @@ pub async fn get_user_groups(username: &str, db: &sqlx::SqlitePool) -> Result<Ve
         .collect();
 
     Ok(groups)
+}
+
+/// Cambia il proprietario di un gruppo
+pub async fn cambia_proprietario_gruppo(pool: &SqlitePool, group_id: i64, nuovo_proprietario_id: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE gruppi SET creatore_id = ? WHERE id = ?")
+        .bind(nuovo_proprietario_id)
+        .bind(group_id)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 // --- INVITI ---

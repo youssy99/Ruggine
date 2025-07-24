@@ -6,6 +6,7 @@ fn main() {
             api::login,
             api::signup,
             api::list_all_users_except,
+            api::send_message,
             // puoi aggiungere altri comandi qui
         ])
         .run(tauri::generate_context!())

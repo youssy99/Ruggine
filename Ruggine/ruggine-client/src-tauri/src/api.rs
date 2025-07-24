@@ -1,6 +1,6 @@
 use anyhow::Result;
-use ruggine_client::client_gui::{login_via_ws, signup_via_ws, request_all_users_via_ws, get_messages_via_ws};
-use ruggine_models::{ServerResponse, GetMessagesRequest};
+use ruggine_client::client_gui::{login_via_ws, signup_via_ws, request_all_users_via_ws, get_messages_via_ws, send_message_via_ws};
+use ruggine_models::{GetMessagesRequest, IncomingMessage, ServerResponse};
 use sqlx::{Row, SqlitePool};
 use tauri::command;
 
@@ -47,4 +47,9 @@ pub async fn list_all_users_except(id: i64) -> Result<ServerResponse, String> {
 #[tauri::command]
 pub async fn get_messages(request: GetMessagesRequest) -> Result<ServerResponse, String> {
     get_messages_via_ws(request).await
+}
+
+#[tauri::command]
+pub async fn send_message(incomingMessage: IncomingMessage) -> Result<ServerResponse, String> {
+    send_message_via_ws(incomingMessage).await
 }
