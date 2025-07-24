@@ -482,9 +482,8 @@ pub async fn start_client() {
                     limit: Some(50),
                     before: None,
                     before_id: None,
-                    after: None,
-                    after_id: None,
                 };
+                
                 let msg = MessageType::GetMessages { request: req };
                 let json = serde_json::to_string(&msg).unwrap();
                 let mut write_lock = write.lock().await;

@@ -1,0 +1,105 @@
+/* Contenitore generale */
+.container {
+  background-color: #0D1B1E;
+  color: #fff;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 0 10px;
+  padding-top: 60px; /* spazio per l'header fisso */
+  padding-bottom: 80px; /* spazio per la barra input */
+  position: relative;
+}
+
+/* Header fisso */
+.header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  background-color: #0D1B1E;
+  display: flex;
+  align-items: center;
+  padding: 10px;
+  gap: 8px;
+  z-index: 1000;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+.backIcon {
+  color: #A6E3A1;
+  font-size: 1.7rem;
+  cursor: pointer;
+}
+
+.headerTitle {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #A6E3A1;
+}
+
+/* Lista messaggi */
+.messageList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.messageItem {
+  margin: 10px 0;
+  max-width: 60%;
+  padding: 10px;
+  border-radius: 10px;
+  color: #fff;
+  word-wrap: break-word;
+}
+
+.messageMine {
+  background-color: #1B4D3E;
+  margin-left: auto;
+  text-align: right;
+}
+
+.messageOther {
+  background-color: #2C6E49;
+  margin-right: auto;
+  text-align: left;
+}
+
+.timestamp {
+  font-size: 0.75em;
+  color: #A6E3A1;
+  display: block;
+  margin-top: 5px;
+}
+
+/* Barra input */
+.inputBar {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 62.5%;
+  background-color: #EDEDED;
+  border-radius: 10px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;  
+  gap: 8px;
+  box-shadow: 0 -2px 5px rgba(0,0,0,0.1);
+  z-index: 1000;
+}
+
+.inputField {
+  flex: 1;
+  background-color: transparent;
+  color: #111;
+  border: none;
+  outline: none;
+  font-size: 1rem;
+}
+
+.sendIcon {
+  cursor: pointer;
+  color: #2C6E49;
+  font-size: 1.2rem;
+}

@@ -27,6 +27,7 @@ pub struct GetMessagesRequest {
     pub limit: Option<i64>,        //ultimi tot
     pub before: Option<String>,    // ISO 8601
     pub before_id: Option<i64>,    // id messaggio per disambiguare timestamp uguali
+    
 } 
 
 //solo per server

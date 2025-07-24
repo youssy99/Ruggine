@@ -1,27 +1,44 @@
 import { useEffect, useState } from 'react';
-import API from '../API/API.js'
+import API from '../API/API.js';
 import { Container, Table } from "react-bootstrap";
 import { Link } from "react-router";
 import styles from '../styles/chatsList.module.css';
 
 function ChatsList({ userId, username }) {
     const [chats, setChats] = useState([]);
+    const [view, setView] = useState('user'); // di default 'user'
 
     useEffect(() => {
         const loadChats = async () => {
             if (!userId) return;
 
             try {
-                const response = await API.listAllUsersExcept(userId);
-                if (response.type === "AllUsers") {
-                    const users = response.users.map(([id, username]) => ({
-                        id,
-                        username
-                    }));
-                    setChats(users);
+                if (view === 'user') {
+                    const response = await API.listAllUsersExcept(userId);
+                    if (response.type === "AllUsers") {
+                        const users = response.users.map(([id, username]) => ({
+                            id,
+                            username
+                        }));
+                        setChats(users);
+                    } else {
+                        console.error("Risposta inattesa:", response);
+                        setChats([]);
+                    }
                 } else {
-                    console.error("Risposta inattesa:", response);
-                    setChats([]);
+                    // Carica i gruppi associati all'utente loggato
+                    const response = await API.listUserGroups();
+                    if (response.type === "UserGroups") {
+                        // response.groups è un array di gruppi, esempio: [{id, name, ...}, ...]
+                        const groups = response.groups.map((g) => ({
+                            id: g.id,
+                            username: g.name  // usa "username" per mantenere la struttura, anche se è il nome del gruppo
+                        }));
+                        setChats(groups);
+                    } else {
+                        console.error("Risposta inattesa:", response);
+                        setChats([]);
+                    }
                 }
             } catch (err) {
                 console.error('Errore chiamata API:', err);
@@ -30,12 +47,29 @@ function ChatsList({ userId, username }) {
         };
 
         loadChats();
-    }, [userId]);
+    }, [userId, view]);
 
     return (
         <Container className={styles.chatsWrapper}>
-            <p className={styles.chatsTitle}>Hi {username}</p>
+            <p className={styles.chatsTitle}>Hello {username}</p>
             <ChatTable chats={chats} />
+
+            {/* Barra selezione User / Group */}
+            <div className={styles.switchBar}>
+                <div
+                    className={`${styles.switchOption} ${view === 'user' ? styles.active : ''}`}
+                    onClick={() => setView('user')}
+                >
+                    User
+                </div>
+                <div className={styles.verticalDivider}></div>
+                <div
+                    className={`${styles.switchOption} ${view === 'group' ? styles.active : ''}`}
+                    onClick={() => setView('group')}
+                >
+                    Group
+                </div>
+            </div>
         </Container>
     );
 }

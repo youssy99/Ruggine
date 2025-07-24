@@ -36,6 +36,13 @@ const API = {
     return response;
   },
 
+  listUserGroups: async () => {
+  const response = await wsManager.listUserGroups();
+  console.log(response);
+  return response;
+},
+
+
   getMessages: async (request) => {
     const response = await wsManager.getMessages(request);
     return response;

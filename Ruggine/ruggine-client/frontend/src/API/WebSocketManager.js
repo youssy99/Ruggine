@@ -67,6 +67,15 @@ class WebSocketManager {
         return response;
     }
 
+    async listUserGroups() {
+        const message = {
+            type: "RequestUserGroups",
+        };
+        const response = await this.sendMessage(message);
+    return response;
+}
+
+
     async getMessages(request) {
         const message = {
             type: "GetMessages",

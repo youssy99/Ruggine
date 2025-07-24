@@ -875,3 +875,17 @@
 [2025-07-24 10:22:09 UTC] CPU Usage - Processo Server: 0.00%, CPU Totale Sistema: 69.71%, Memoria Server: 21413888 KB
 [2025-07-24 10:30:49 UTC] CPU Usage - Processo Server: 50.00%, CPU Totale Sistema: 60.81%, Memoria Server: 21991424 KB
 [2025-07-24 10:40:28 UTC] CPU Usage - Processo Server: 50.00%, CPU Totale Sistema: 43.16%, Memoria Server: 29220864 KB
+[2025-07-24 10:57:03 UTC] CPU Usage - Processo Server: 94.12%, CPU Totale Sistema: 67.39%, Memoria Server: 20992000 KB
+[2025-07-24 11:07:03 UTC] CPU Usage - Processo Server: 0.20%, CPU Totale Sistema: 33.91%, Memoria Server: 15888384 KB
+[2025-07-24 11:54:14 UTC] CPU Usage - Processo Server: 0.37%, CPU Totale Sistema: 92.24%, Memoria Server: 17403904 KB
+[2025-07-24 11:54:14 UTC] CPU Usage - Processo Server: 100.00%, CPU Totale Sistema: 100.00%, Memoria Server: 18493440 KB
+[2025-07-24 11:54:14 UTC] CPU Usage - Processo Server: 104.35%, CPU Totale Sistema: 100.00%, Memoria Server: 18542592 KB
+[2025-07-24 11:54:14 UTC] CPU Usage - Processo Server: 100.00%, CPU Totale Sistema: 100.00%, Memoria Server: 17784832 KB
+[2025-07-24 11:57:03 UTC] CPU Usage - Processo Server: 0.03%, CPU Totale Sistema: 13.17%, Memoria Server: 17162240 KB
+[2025-07-24 12:07:03 UTC] CPU Usage - Processo Server: 0.01%, CPU Totale Sistema: 14.05%, Memoria Server: 9289728 KB
+[2025-07-24 12:17:03 UTC] CPU Usage - Processo Server: 0.12%, CPU Totale Sistema: 12.72%, Memoria Server: 13520896 KB
+[2025-07-24 12:27:03 UTC] CPU Usage - Processo Server: 0.26%, CPU Totale Sistema: 15.13%, Memoria Server: 13848576 KB
+[2025-07-24 12:37:03 UTC] CPU Usage - Processo Server: 0.30%, CPU Totale Sistema: 13.33%, Memoria Server: 13365248 KB
+[2025-07-24 12:47:03 UTC] CPU Usage - Processo Server: 0.13%, CPU Totale Sistema: 13.87%, Memoria Server: 13344768 KB
+[2025-07-24 12:57:03 UTC] CPU Usage - Processo Server: 0.10%, CPU Totale Sistema: 11.69%, Memoria Server: 16007168 KB
+[2025-07-24 13:07:03 UTC] CPU Usage - Processo Server: 0.32%, CPU Totale Sistema: 12.52%, Memoria Server: 14786560 KB

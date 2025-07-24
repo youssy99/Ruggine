@@ -1,36 +1,67 @@
-.chatsWrapper {
-  background-color: #1e1e1e;
-  color: #f0f0f0;
-  border-radius: 12px;
-  padding: 2rem;
-  max-width: 600px;
-  margin: 10vh auto;
-  box-shadow: 0 0 20px rgba(0, 0, 0, 0.4);
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background-color: #000; /* sfondo nero globale */
 }
+
+.pageWrapper {
+  background-color: #000; /* nero */
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  font-family: Arial, sans-serif;
+}
+
+.chatsWrapper {
+  background-color: #000;
+  color: #f0f0f0;
+  width: 100%;
+  max-width: 2000px;
+  padding: 0 1rem;
+  padding-bottom: 6rem; /* spazio per barra user/group */
+  box-sizing: border-box;
+  border-radius: 12px;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.4);
+
+  text-align: center;
+
+}
+
 
 .chatsTitle {
   text-align: center;
   margin-bottom: 1.5rem;
-  font-size: 1.6rem;
-  border-bottom: 1px solid #444;
-  padding-bottom: 0.5rem;
+  font-size: 2rem; /* più grande */
+  font-weight: bold;
+  color: #f0f0f0;
 }
 
 .table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 1rem;
+  margin: 0 auto; /* centra tabella */
 }
 
-.table th,
+.table th {
+  padding: 1rem;
+  text-align: center; 
+  font-size: 1.5rem;  
+  font-weight: bold;
+  color: #a6e3a1;
+  border-bottom: 2px solid #444;
+}
+
 .table td {
   padding: 0.75rem 1rem;
-  text-align: left;
+  text-align: center;
   border-bottom: 1px solid #333;
+  font-size: 1.2rem;
 }
 
 .table tr:hover {
-  background-color: #2a2a2a;
+  background-color: #111;
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
@@ -43,6 +74,41 @@
 }
 
 .link:hover {
-  color: white;
+  color: #a6e3a1;
   text-decoration: underline;
+}
+
+/* Barra User / Group */
+.switchBar {
+  position: fixed;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  width: 80%;
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: #000; /* barra nera */
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+}
+
+.switchOption {
+  flex: 1;
+  text-align: center;
+  padding: 14px 0;
+  cursor: pointer;
+  background-color: #111;
+  color: #f0f0f0;
+  transition: all 0.3s ease;
+  font-size: 1.1rem;
+}
+
+.switchOption:hover {
+  background-color: #222;
+}
+
+.active {
+  background-color: #333;
+  transform: scale(1.08);
+  font-weight: bold;
 }
