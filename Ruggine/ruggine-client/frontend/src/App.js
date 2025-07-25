@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import API from "./API/API.js"
 import 'bootstrap-icons/font/bootstrap-icons.css';
+import './App.css';
 
 function App() {
   const [loggedIn, setLoggedIn] = useState(false);  // stato per tenere traccia del fatto che ci sia o meno un utente loggato

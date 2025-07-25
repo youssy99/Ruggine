@@ -1,46 +1,49 @@
 .centered_container {
-    height: 100vh;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    background-color: #121212;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: #000;
 }
 
 .centered {
-    text-align: center;
+  text-align: center;
 }
 
 .bg_black {
-    width: 28rem;
-    padding: 2rem;
-    background-color: #1e1e1e;
-    color: white;
-    border-radius: 12px;
-    box-shadow: 0 0 15px rgba(255, 255, 255, 0.05);
+  width: 28rem;
+  padding: 2rem;
+  background-color: #0a0a0a;
+  color: #f0f0f0;
+  border-radius: 12px;
+  box-shadow: 0 0 20px rgba(166, 227, 161, 0.2);
+  border: 1px solid #333;
+  filter: drop-shadow(0 0 6px #a6e3a180);
 }
 
 .button {
   display: inline-block;
   width: 10rem;
-  border-radius: 12px;               /* Angoli arrotondati */
-  color: #1e1e1e; 
-  margin: 0.5rem;                   /* Colore del testo scuro */
-  background-color: white;          /* Sfondo bianco */
-  padding: 0.75rem 1rem;               /* Spaziatura interna: verticale + orizzontale */
-  font-size: 1rem;                   /* Dimensione del testo */
-  font-weight: 500;                 /* Spessore medio del testo */
-  border: 2px solid white;           /* Bordo bianco visibile */
-  text-decoration: none;            /* Nessuna sottolineatura (utile per i <Link>) */
-  transition: 0.3s ease;            /* Animazione fluida al passaggio del mouse */
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);  /* Ombra per profondità */
+  border-radius: 8px;
+  margin: 0.5rem;
+  color: black;
+  background-color: #a6e3a1;
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  font-weight: bold;
+  border: none;
+  text-decoration: none;
+  transition: transform 0.2s ease, box-shadow 0.3s ease, background-color 0.3s ease;
+  box-shadow: 0 0 8px #a6e3a160;
 }
 
 .button:hover {
-  color: white;                      /* Testo bianco al passaggio del mouse */
-  background-color: #1e1e1e;         /* Sfondo scuro (invertito) */
-  border: 2px solid white;           /* Bordo bianco mantenuto */
+  background-color: #90c89d;
+  transform: scale(1.05);
+  box-shadow: 0 0 12px #a6e3a180;
+  cursor: pointer;
 }
 
 a {
-    text-decoration: none;
+  text-decoration: none;
 }

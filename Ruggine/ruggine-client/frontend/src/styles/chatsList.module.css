@@ -1,12 +1,15 @@
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
   height: 100%;
-  background-color: #000; /* sfondo nero globale */
+  background-color: #000;
+  /* sfondo nero globale */
 }
 
 .pageWrapper {
-  background-color: #000; /* nero */
+  background-color: #000;
+  /* nero */
   min-height: 100vh;
   display: flex;
   justify-content: center;
@@ -20,10 +23,11 @@ html, body {
   width: 100%;
   max-width: 2000px;
   padding: 0 1rem;
-  padding-bottom: 6rem; /* spazio per barra user/group */
+  padding-bottom: 6rem;
+  /* spazio per barra user/group */
   box-sizing: border-box;
   border-radius: 12px;
-    box-shadow: 0 0 20px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.4);
 
   text-align: center;
 
@@ -32,21 +36,23 @@ html, body {
 .chatsTitle {
   text-align: left;
   margin-bottom: 1.5rem;
-  font-size: 2rem; /* più grande */
+  font-size: 2rem;
+  /* più grande */
   font-weight: bold;
   color: #f0f0f0;
 }
 
+/* Tabella */
 .table {
-  width: 100%;
+  width: 100% !important;
+  table-layout: fixed;
   border-collapse: collapse;
-  margin: 0 auto; /* centra tabella */
 }
 
 .table th {
   padding: 1rem;
-  text-align: center; 
-  font-size: 1.5rem;  
+  text-align: center;
+  font-size: 1.5rem;
   font-weight: bold;
   color: #a6e3a1;
   border-bottom: 2px solid #444;
@@ -61,23 +67,50 @@ html, body {
 
 .table tr:hover {
   background-color: #111;
+  transform: scale(1.01);
+  filter: drop-shadow(0 0 4px #a6e3a160);
   cursor: pointer;
-  transition: background-color 0.2s ease;
+  transition: all 0.2s ease;
 }
 
+/* Link ai gruppi o utenti */
 .link {
   color: #f0f0f0;
   text-decoration: none;
   display: block;
   width: 100%;
+  transition: transform 0.2s ease, filter 0.2s ease;
 }
 
 .link:hover {
   color: #a6e3a1;
-  text-decoration: underline;
+  transform: scale(1.05);
+  filter: drop-shadow(0 0 5px #a6e3a180);
+  text-decoration: none;
 }
 
-/* Barra User / Group */
+/* Colonna azioni */
+.actionCell {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* Icone azioni nei gruppi */
+.iconAction {
+  font-size: 1.3rem;
+  cursor: pointer;
+  color: #f0f0f0;
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.iconAction:hover {
+  transform: scale(1.2);
+  filter: drop-shadow(0 0 4px #a6e3a1);
+  color: #a6e3a1;
+}
+
+
 .switchBar {
   position: fixed;
   bottom: 15px;
@@ -87,8 +120,10 @@ html, body {
   width: 80%;
   border-radius: 10px;
   overflow: hidden;
-  background-color: #000; /* barra nera */
-  box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+  background-color: #0a0a0a;
+  box-shadow: 0 0 12px rgba(166, 227, 161, 0.15);
+  z-index: 100;
+  border: 1px solid #333;
 }
 
 .switchOption {
@@ -98,75 +133,76 @@ html, body {
   cursor: pointer;
   background-color: #111;
   color: #f0f0f0;
-  transition: all 0.3s ease;
   font-size: 1.1rem;
+  transition: all 0.3s ease;
+  position: relative;
 }
 
 .switchOption:hover {
-  background-color: #222;
+  background-color: #1a1a1a;
+  color: #a6e3a1;
+  transform: scale(1.05);
+  box-shadow: 0 0 8px #a6e3a180;
+  z-index: 2;
 }
 
 .active {
-  background-color: #333;
-  transform: scale(1.08);
+  background-color: #1f1f1f;
+  color: #a6e3a1;
   font-weight: bold;
+  transform: scale(1.08);
+  box-shadow: 0 0 10px #a6e3a180;
+  z-index: 3;
 }
-
-
-
-
-
 
 
 .groupRow {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 .groupName {
-    color: white;
-    font-weight: 500;
-    font-size: 1rem;
+  color: white;
+  font-weight: 500;
+  font-size: 1rem;
 }
 
 .actionButtons {
-    display: flex;
-    gap: 8px;
+  display: flex;
+  gap: 8px;
 }
 
 .actionBtn {
-    border: 2px solid transparent;
-    background-color: black;
-    padding: 6px 10px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 1.1rem;
-    line-height: 1;
-    transition: transform 0.2s ease, filter 0.2s ease, border-color 0.2s ease;
+  border: 2px solid transparent;
+  background-color: black;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: transform 0.2s ease, filter 0.2s ease, border-color 0.2s ease;
 }
 
 .deleteBtn {
-    border-color: red;
-    color: red;
+  border-color: red;
+  color: red;
 }
 
 .leaveBtn {
-    border-color: #0dcaf0;
-    color: #0dcaf0;
+  border-color: #0dcaf0;
+  color: #0dcaf0;
 }
 
 .peopleBtn {
-    border-color: #28a745;
-    color: #28a745;
+  border-color: #28a745;
+  color: #28a745;
 }
 
 .actionBtn:hover {
-    transform: scale(1.08);
-    filter: brightness(1.2);
+  transform: scale(1.08);
+  filter: brightness(1.2);
 }
-
-
 
 /* Contenitore flessibile per testo e bottone */
 .headerRow {
@@ -176,26 +212,234 @@ html, body {
   margin-bottom: 1rem;
 }
 
-/* Stile del bottone logout: verde con testo nero in grassetto */
 .logoutButton {
-  background-color: #00cc44 !important; /* verde più acceso */
+  background-color: #a6e3a1 !important;
   color: black !important;
-  font-weight: bold;       /* grassetto */
-  font-size: 1.1rem;      /* testo più grande */
+  font-weight: bold;
+  font-size: 1rem;
   border: none !important;
-  padding: 0.5rem 1rem;
-  height: 2.5rem;         /* leggermente più alto */
+  padding: 0.6rem 1.2rem;
+  border-radius: 8px;
   cursor: pointer;
-  border-radius: 0.3rem;
-  transition: background-color 0.3s ease;
   font-family: inherit;
+  box-shadow: 0 0 8px #a6e3a180;
+  transition: all 0.3s ease;
 }
 
 .logoutButton:hover,
 .logoutButton:focus {
-  background-color: #00b33c !important; /* hover ancora più acceso */
-  color: black !important;
+  background-color: #90c89d !important;
+  transform: scale(1.05);
+  box-shadow: 0 0 12px #a6e3a1;
   outline: none;
-  box-shadow: none;
 }
 
+
+.floatingIcons {
+  position: fixed;
+  right: 20px;
+  bottom: 80px;
+  /* leggermente sopra la barra di navigazione */
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  z-index: 1000;
+}
+
+.floatingIcons i {
+  font-size: 2.2rem;
+  color: #a6e3a1;
+  cursor: pointer;
+  transition: transform 0.2s ease, filter 0.2s ease;
+  filter: drop-shadow(0 0 4px #a6e3a180);
+}
+
+.floatingIcons i:hover {
+  transform: scale(1.2);
+  filter: brightness(1.3) drop-shadow(0 0 6px #a6e3a1);
+}
+
+.modalOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  backdrop-filter: blur(8px);
+  background-color: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.modalContent {
+  background-color: #111;
+  padding: 2rem;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 400px;
+  color: #f0f0f0;
+  text-align: center;
+  box-shadow: 0 0 20px rgba(166, 227, 161, 0.3);
+  border: 1px solid #333;
+}
+
+.input {
+  width: 100%;
+  padding: 0.75rem;
+  margin: 1rem 0;
+  border: 1px solid #444;
+  background-color: #000;
+  color: #f0f0f0;
+  border-radius: 6px;
+  font-size: 1rem;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.modalBtn {
+  flex: 1;
+  padding: 0.6rem;
+  background-color: #222;
+  color: #f0f0f0;
+  border: 1px solid #444;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.modalBtn:hover {
+  background-color: #333;
+  filter: drop-shadow(0 0 5px #999);
+}
+
+.modalBtnPrimary {
+  flex: 1;
+  padding: 0.6rem;
+  background-color: #28a745;
+  color: black;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.3s ease;
+}
+
+.modalBtnPrimary:hover {
+  background-color: #23923d;
+  filter: drop-shadow(0 0 6px #28a745);
+}
+
+.checkboxList {
+  max-height: 200px;
+  overflow-y: auto;
+  background-color: #0a0a0a;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 0.5rem;
+  margin: 1rem 0;
+  text-align: left;
+}
+
+.checkboxItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  font-size: 1rem;
+  color: #f0f0f0;
+}
+
+.feedback {
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  border-radius: 6px;
+  font-weight: bold;
+  text-align: center;
+  animation: fadeIn 0.3s ease;
+}
+
+.success {
+  background-color: #28a745;
+  color: black;
+}
+
+.error {
+  background-color: #ff4d4d;
+  color: white;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.inviteItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0.5rem 0;
+  padding: 0.5rem;
+  background-color: #111;
+  border: 1px solid #333;
+  border-radius: 6px;
+  color: #f0f0f0;
+}
+
+.inviteActions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.acceptBtn,
+.rejectBtn {
+  padding: 0.4rem 0.8rem;
+  border-radius: 5px;
+  border: none;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.2s ease;
+}
+
+.acceptBtn {
+  background-color: #28a745;
+  color: black;
+}
+
+.acceptBtn:hover {
+  background-color: #23923d;
+}
+
+.rejectBtn {
+  background-color: #ff4d4d;
+  color: white;
+}
+
+.rejectBtn:hover {
+  background-color: #cc0000;
+}
+
+.membersTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+}
+
+.membersTable th,
+.membersTable td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+}

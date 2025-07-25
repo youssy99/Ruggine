@@ -8,6 +8,139 @@ import { LogOutButton } from './Auth.jsx';
 function ChatsList(props) {
     const [chats, setChats] = useState([]);
     const [view, setView] = useState('user'); // di default 'user'
+    const [users, setUsers] = useState([]);
+
+    const [boxCreateGroupVisible, setBoxCreateGroupVisible] = useState(false);
+    const [groupName, setGroupName] = useState("");
+    const [usersToBeInvited, setUsersToBeInvited] = useState([]);
+
+    const [feedbackMessage, setFeedbackMessage] = useState("");
+    const [feedbackType, setFeedbackType] = useState("success"); // o "error"
+
+    const [boxPendingInvitesVisible, setBoxPendingInvitesVisible] = useState(false);
+    const [pendingInvites, setPendingInvites] = useState([]);
+
+    const [boxGroupMemberVisible, setBoxGroupMemberVisible] = useState(false);
+    const [groupMembers, setGroupMembers] = useState([]);
+    const [isOwner, setIsOwner] = useState(false);
+    const [currentGroupId, setCurrentGroupId] = useState(null);
+
+
+
+    const handleCreateGroup = async () => {
+        if (!groupName.trim()) {
+            setFeedbackType("error");
+            setFeedbackMessage("Group name cannot be empty.");
+            return;
+        }
+
+        if (usersToBeInvited.length === 0) {
+            setFeedbackType("error");
+            setFeedbackMessage("Please select at least one user.");
+            return;
+        }
+
+        try {
+            const responseCreateGroup = await API.createGroup(groupName);
+
+            for (const userId of usersToBeInvited) {
+                const user = users.find(u => u.id === userId);
+                if (user) {
+                    await API.inviteUser(user.username, responseCreateGroup.group_id);
+                }
+            }
+
+            setGroupName('');
+            setUsersToBeInvited([]);
+            setBoxCreateGroupVisible(false);
+
+            if (view === 'group') {
+                const response = await API.listAllUserGroups();
+                if (response.type === "UserGroups") {
+                    const groups = response.groups.map((g) => ({
+                        id: g.group_id,
+                        username: g.group_name, // uso username (anche se fuorviante) perchè cosi non faccio un controllo in piu durante il mapping
+                        owner_id: g.owner_id,
+                    }));
+                    setChats(groups);
+                }
+            }
+
+            setFeedbackType("success");
+            setFeedbackMessage("Group created successfully!");
+        } catch (err) {
+            console.error("Failed to create group or invite users:", err);
+            setFeedbackType("error");
+            setFeedbackMessage("Something went wrong.");
+        }
+
+        // Hide after 3 seconds
+        setTimeout(() => setFeedbackMessage(""), 3000);
+    };
+
+    const loadPendingInvites = async () => {
+        try {
+            const response = await API.listAllPendingInvites();
+            if (response.type === "PendingInvites") {
+                setPendingInvites(response.invites); // [{group_id, group_name}, ...]
+            } else {
+                console.error("Risposta inattesa:", response);
+                setPendingInvites([]);
+            }
+        } catch (err) {
+            console.error("Errore nel caricamento inviti:", err);
+            setPendingInvites([]);
+        }
+    };
+
+    const loadGroupMembers = async (group) => {
+        const response = await API.listAllGroupMembers(group.id);
+        setCurrentGroupId(group.id);
+        if (parseInt(group.owner_id) === parseInt(props.userId)) { setIsOwner(true); }
+        else { setIsOwner(false); }
+        setGroupMembers(response.members);
+    }
+
+    const handleLeaveGroup = async (groupId) => {
+        try {
+            const response = await API.leaveGroup(groupId);
+
+            // Rimuove il gruppo lasciato dalla lista delle chat
+            setChats(prev => prev.filter(group => group.id !== groupId));
+
+        } catch (error) {
+            console.error("Cannot leave the group", error);
+        }
+    };
+
+    const handleDeleteGroup = async (groupId) => {
+        try {
+            const response = await API.deleteGroup(groupId);
+            setChats(prev => prev.filter(group => group.id !== groupId));
+        } catch (error) {
+            console.error("Cannot delete the group", error);
+        }
+    };
+
+    useEffect(() => {
+        const loadUsers = async () => {
+            if (!props.userId) return;
+
+            const response = await API.listAllUsersExcept(props.userId);
+            if (response.type === "AllUsers") {
+                const users = response.users.map(([id, username]) => ({
+                    id,
+                    username
+                }));
+                setUsers(users);
+            } else {
+                console.error("Risposta inattesa:", response);
+                setUsers([]);
+            }
+        }
+
+        loadUsers();
+    }, []);
 
     useEffect(() => {
         const loadChats = async () => {
@@ -15,17 +148,7 @@ function ChatsList(props) {
 
             try {
                 if (view === 'user') {
-                    const response = await API.listAllUsersExcept(props.userId);
-                    if (response.type === "AllUsers") {
-                        const users = response.users.map(([id, username]) => ({
-                            id,
-                            username
-                        }));
-                        setChats(users);
-                    } else {
-                        console.error("Risposta inattesa:", response);
-                        setChats([]);
-                    }
+                    setChats(users);
                 } else {
                     // Carica i gruppi associati all'utente loggato
                     const response = await API.listAllUserGroups();
@@ -34,7 +157,8 @@ function ChatsList(props) {
                         // response.groups è un array di gruppi, esempio: [{id, name, ...}, ...]
                         const groups = response.groups.map((g) => ({
                             id: g.group_id,
-                            username: g.group_name  // usa "username" per mantenere la struttura, anche se è il nome del gruppo
+                            username: g.group_name,  // usa "username" per mantenere la struttura, anche se è il nome del gruppo
+                            owner_id: g.owner_id,
                         }));
                         setChats(groups);
                     } else {
@@ -49,17 +173,24 @@ function ChatsList(props) {
         };
 
         loadChats();
-    }, [props.userId, view]);
+    }, [props.userId, view, users]);
 
     return (
         <Container className={styles.chatsWrapper}>
-             <div className={styles.headerRow}>
+            <div className={styles.headerRow}>
                 <p className={styles.chatsTitle}>Hello {props.username}</p>
                 <LogOutButton handleLogout={props.handleLogout} />
             </div>
-            
-            
-            <ChatTable chats={chats} view={view} />
+
+
+            <ChatTable
+                loadGroupMembers={loadGroupMembers}
+                userId={props.userId} chats={chats}
+                view={view}
+                setBoxGroupMemberVisible={setBoxGroupMemberVisible}
+                handleLeaveGroup={handleLeaveGroup}
+                handleDeleteGroup={handleDeleteGroup}
+            />
 
             {/* Barra selezione User / Group */}
             <div className={styles.switchBar}>
@@ -77,38 +208,276 @@ function ChatsList(props) {
                     Group
                 </div>
             </div>
+            {view === 'group' && <div className={styles.floatingIcons}>
+                <i className="bi bi-bell-fill" onClick={() => { loadPendingInvites(); setBoxPendingInvitesVisible(true) }}></i>
+                <i className="bi bi-plus-circle-fill" onClick={() => setBoxCreateGroupVisible(true)}></i>
+            </div>}
+            {boxCreateGroupVisible && (
+                <BoxCreateGroup
+                    onClose={() => setBoxCreateGroupVisible(false)}
+                    users={users}
+                    groupName={groupName}
+                    setGroupName={setGroupName}
+                    usersToBeInvited={usersToBeInvited}
+                    setUsersToBeInvited={setUsersToBeInvited}
+                    handleCreateGroup={handleCreateGroup}
+                    feedbackMessage={feedbackMessage}
+                    feedbackType={feedbackType}
+                />
+            )}
+
+            {boxPendingInvitesVisible && (
+                <BoxPendingInvites
+                    onClose={() => setBoxPendingInvitesVisible(false)}
+                    pendingInvites={pendingInvites}
+                    feedbackMessage={feedbackMessage}
+                    feedbackType={feedbackType}
+                />
+            )}
+
+            {boxGroupMemberVisible && (
+                <BoxGroupMembers
+                    userId={props.userId}
+                    onClose={() => setBoxGroupMemberVisible(false)}
+                    groupMembers={groupMembers}
+                    setGroupMembers={setGroupMembers}
+                    isOwner={isOwner}
+                    currentGroupId={currentGroupId}
+                />
+            )}
+
         </Container>
     );
 }
 
-function ChatTable({ chats, view }) {
+function ChatTable({ userId, chats, view, loadGroupMembers, setBoxGroupMemberVisible, handleLeaveGroup, handleDeleteGroup }) {
     return (
         <Table className={styles.table}>
             <thead>
                 <tr>
-                    <th>Contatti</th>
+                    <th>{view === 'user' ? 'Contacts' : 'Groups'}</th>
+                    {view === 'group' && <th>Actions</th>}
                 </tr>
             </thead>
             <tbody>
                 {chats.map((chat) => (
-                    <ChatRow chat={chat} view={view} key={chat.id} />
+                    <ChatRow
+                        userId={userId}
+                        chat={chat}
+                        view={view}
+                        loadGroupMembers={loadGroupMembers}
+                        setBoxGroupMemberVisible={setBoxGroupMemberVisible}
+                        handleLeaveGroup={handleLeaveGroup}
+                        handleDeleteGroup={handleDeleteGroup}
+                        key={chat.id} />
                 ))}
             </tbody>
         </Table>
     );
 }
 
-function ChatRow({ chat, view}) {
+
+function ChatRow({ userId, chat, view, loadGroupMembers, setBoxGroupMemberVisible, handleLeaveGroup, handleDeleteGroup }) {
     const basePath = view === "user" ? "/chats" : "/groups";
+
     return (
         <tr>
             <td>
-                <Link to={`${basePath}/${chat.id}`} state={{ username: chat.username}} className={styles.link}>
+                <Link
+                    to={`${basePath}/${chat.id}`}
+                    state={{ username: chat.username }}
+                    className={styles.link}
+                >
                     {chat.username}
                 </Link>
             </td>
+            {view === 'group' && (
+                <td className={styles.actionCell}>
+                    <i className={`bi bi-people ${styles.iconAction}`} title="View info" onClick={() => { loadGroupMembers(chat); setBoxGroupMemberVisible(true) }}></i>
+                    <i className={`bi bi-box-arrow-right ${styles.iconAction}`} title="Leave group" onClick={() => handleLeaveGroup(chat.id)}></i>
+                    {parseInt(userId) === parseInt(chat.owner_id) && <i className={`bi bi-trash3-fill ${styles.iconAction}`} title="Delete group" onClick={() => handleDeleteGroup(chat.id)}></i>}
+                </td>
+            )}
         </tr>
     );
 }
+
+function BoxCreateGroup({
+    onClose,
+    users,
+    groupName,
+    setGroupName,
+    usersToBeInvited,
+    setUsersToBeInvited,
+    handleCreateGroup,
+    feedbackMessage,
+    feedbackType
+}) {
+    const toggleUserSelection = (userId) => {
+        setUsersToBeInvited(prev =>
+            prev.includes(userId)
+                ? prev.filter(id => id !== userId)
+                : [...prev, userId]
+        );
+    };
+
+    return (
+        <div className={styles.modalOverlay}>
+            <div className={styles.modalContent}>
+                <h2>Create Group</h2>
+
+                {feedbackMessage && (
+                    <div className={`${styles.feedback} ${styles[feedbackType]}`}>
+                        {feedbackMessage}
+                    </div>
+                )}
+
+                <input
+                    type="text"
+                    placeholder="Group name..."
+                    className={styles.input}
+                    value={groupName}
+                    onChange={(e) => setGroupName(e.target.value)}
+                />
+
+                <div className={styles.checkboxList}>
+                    {users.map((u) => (
+                        <label key={u.id} className={styles.checkboxItem}>
+                            <input
+                                type="checkbox"
+                                value={u.id}
+                                checked={usersToBeInvited.includes(u.id)}
+                                onChange={() => toggleUserSelection(u.id)}
+                            />
+                            {u.username}
+                        </label>
+                    ))}
+                </div>
+
+                <div className={styles.modalActions}>
+                    <button className={styles.modalBtn} onClick={onClose}>Cancel</button>
+                    <button className={styles.modalBtnPrimary} onClick={handleCreateGroup}>Create</button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function BoxPendingInvites({
+    pendingInvites,
+    feedbackMessage,
+    feedbackType,
+    onClose
+}) {
+    const handleAccept = async (groupId) => {
+        try {
+            await API.joinGroup(groupId);
+            onClose(); // chiude il box
+        } catch (err) {
+            console.error("Errore nell'accettare l'invito:", err);
+        }
+    };
+
+    const handleReject = async (groupId) => {
+        try {
+            await API.rejectInvite(groupId);
+            onClose();
+        } catch (err) {
+            console.error("Errore nel rifiutare l'invito:", err);
+        }
+    };
+
+    return (
+        <div className={styles.modalOverlay}>
+            <div className={styles.modalContent}>
+                <h2>Pending Invites</h2>
+
+                {feedbackMessage && (
+                    <div className={`${styles.feedback} ${styles[feedbackType]}`}>
+                        {feedbackMessage}
+                    </div>
+                )}
+
+                {pendingInvites.length === 0 ? (
+                    <p>No pending invites.</p>
+                ) : (
+                    pendingInvites.map((invite) => (
+                        <div key={invite.group_id} className={styles.inviteItem}>
+                            <span>{invite.group_name}</span>
+                            <div className={styles.inviteActions}>
+                                <button
+                                    className={styles.acceptBtn}
+                                    onClick={() => handleAccept(invite.group_id)}
+                                >
+                                    Accept
+                                </button>
+                                <button
+                                    className={styles.rejectBtn}
+                                    onClick={() => handleReject(invite.group_id)}
+                                >
+                                    Reject
+                                </button>
+                            </div>
+                        </div>
+                    ))
+                )}
+                <div className={styles.modalActions}>
+                    <button className={styles.modalBtn} onClick={onClose}>Close</button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function BoxGroupMembers({ userId, onClose, groupMembers, setGroupMembers, isOwner, currentGroupId }) {
+
+    const kickUser = async (id_to_be_kicked) => {
+        try {
+            const response = await API.removeMember(currentGroupId, id_to_be_kicked);
+            setGroupMembers(prev => prev.filter(([id]) => id !== id_to_be_kicked));
+        } catch (error) {
+            console.error("Impossible to remove the user");
+        }
+    }
+
+    return (
+        <div className={styles.modalOverlay}>
+            <div className={styles.modalContent}>
+                <h2>Group Members</h2>
+                <table className={styles.membersTable}>
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            {isOwner && <th>Action</th>}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {groupMembers.map(([id, username]) => (
+                            <tr key={id}>
+                                <td>{username}</td>
+                                {isOwner && id !== userId && (
+                                    <td>
+                                        <i
+                                            className={`bi bi-person-dash ${styles.iconAction}`}
+                                            title="Remove user"
+                                            onClick={() => kickUser(id)}
+                                        ></i>
+                                    </td>
+                                )}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+
+                <div className={styles.modalActions}>
+                    <button className={styles.modalBtn} onClick={onClose}>Close</button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+
+
 
 export default ChatsList;
