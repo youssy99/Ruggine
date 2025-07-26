@@ -1,15 +1,15 @@
+//includi i moduli nel crate, guarda questo file quando compili
+//mi permette di fare in altri file use crate::database::...
+mod groups;     
+mod messages;   
+mod server;     
+mod monitoring; 
+mod auth;      
+mod database;   
 
-mod groups;     // Gestione gruppi (creazione, inviti, membri)
-mod messages;   // Gestione messaggi (invio, ricezione, broadcast)
-mod server;     // Gestione connessioni WebSocket e dispatch
-mod monitoring; // Monitoraggio prestazioni CPU
-mod auth;      // Gestione utenti (registrazione, login, autenticazione)
-mod database;   // Gestione DB e funzioni persistenti
-
-use std::sync::Arc;
 use sqlx::sqlite::SqlitePool;
 use monitoring::CpuMonitor;
-use database::init_db;
+
 
 #[tokio::main]
 async fn main() {
@@ -43,15 +43,19 @@ async fn main() {
         .await
         .expect("Impossibile aprire il database");
 
+
+    /*da cancellare
     // Inizializza le tabelle
     if let Err(e) = init_db(&db).await {
         panic!("Errore durante l'inizializzazione del database: {}", e);
     }
+
     // Crea la tabella inviti (se non esiste)
     if let Err(e) = database::create_inviti_table(&db).await {
         panic!("Errore creazione tabella inviti: {}", e);
     }
-
+    */
+    
     let cpu_monitor = CpuMonitor::new(log_file_path);
     tokio::spawn(async move {
         cpu_monitor.start_monitoring().await;

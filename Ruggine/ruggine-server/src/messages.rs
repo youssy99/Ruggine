@@ -75,7 +75,7 @@ pub fn validate_get_messages_request(req: &GetMessagesRequest) -> Result<(), Str
 pub async fn handle_chat_message(
     message: &IncomingMessage,
     addr: SocketAddr,
-    db: Arc<SqlitePool>,   // <-- qui Arc<SqlitePool>
+    db: SqlitePool,
     users: Users,
     id_utente: i64
 ) -> Result<(), String> {
@@ -93,19 +93,29 @@ pub async fn handle_chat_message(
             return Err("400|Non puoi mandare un messaggio a te stesso".to_string());
         }
     }
+
+    // Inizia transazione per garantire atomicità
+    let mut tx = match db.begin().await {
+        Ok(tx) => tx,
+        Err(e) => return Err(format!("500|Errore avvio transazione: {}", e)),
+    };
+
     // Validazione esistenza destinatario/gruppo
     if let Some(group_id) = message.group_id {
-        let exists = crate::database::group_exists(&db, group_id).await.map_err(|e| format!("500|Errore verifica gruppo: {}", e))?;
+        let exists = crate::database::group_exists(&mut *tx, group_id).await.map_err(|e| format!("500|Errore verifica gruppo: {}", e))?;
         if !exists {
+            let _ = tx.rollback().await;
             return Err("404|Gruppo non trovato".to_string());
         }
     }
     if let Some(recipient_id) = message.recipient_id {
-        let exists = crate::database::user_exists(&db, recipient_id).await.map_err(|e| format!("500|Errore verifica utente: {}", e))?;
+        let exists = crate::database::user_exists(&mut *tx, recipient_id).await.map_err(|e| format!("500|Errore verifica utente: {}", e))?;
         if !exists {
+            let _ = tx.rollback().await;
             return Err("404|Utente non trovato".to_string());
         }
     }
+
     let persistent = PersistentMessage {
         sender_id: sender_info.id_utente,
         group_id: message.group_id,
@@ -113,16 +123,25 @@ pub async fn handle_chat_message(
         content: message.content.clone(),
         timestamp: message.timestamp.clone(),
     };
-    let message_id = match database::save_message(&db, &persistent).await {
+
+    // Salva il messaggio nella transazione
+    let message_id = match database::save_message(&mut *tx, &persistent).await {
         Ok(id) => {
-            info!("[messages] Messaggio salvato con ID: {}", id);  // ← Aggiungi questo log
+            info!("[messages] Messaggio salvato con ID: {}", id);
             id
         },
         Err(e) => {
-            info!("[messages] Errore salvataggio messaggio: {}", e);  // ← Aggiungi questo log
+            let _ = tx.rollback().await;
+            info!("[messages] Errore salvataggio messaggio: {}", e);
             return Err(format!("500|Errore salvataggio messaggio: {}", e));
         }
     };
+
+    // Commit della transazione
+    if let Err(e) = tx.commit().await {
+        return Err(format!("500|Errore commit transazione: {}", e));
+    }
+
     // --- Inoltro messaggio ---
     let outgoing = OutgoingMessage {
         message_id,
@@ -170,7 +189,7 @@ pub async fn handle_chat_message(
 
 pub async fn handle_get_messages(
     request: &GetMessagesRequest,
-    db: Arc<SqlitePool>,   // <-- qui Arc<SqlitePool>
+    db: SqlitePool,
     _users: Users,
     id_utente: i64
 ) -> Result<Vec<OutgoingMessage>, String> {
