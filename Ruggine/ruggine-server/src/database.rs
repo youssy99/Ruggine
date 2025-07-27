@@ -1,6 +1,4 @@
 use sqlx::{SqlitePool, Row};
-use sqlx::sqlite::SqliteQueryResult;
-use anyhow::{Result, anyhow};
 use sqlx::QueryBuilder;
 use ruggine_models::PersistentMessage;
 use ruggine_models::GetMessagesRequest;
@@ -13,7 +11,7 @@ where
     E: sqlx::Executor<'a, Database = sqlx::Sqlite>,
 {
     let rec = sqlx::query(
-        r#"INSERT INTO messages (sender_id, group_id, recipient_id, content, timestamp)
+        r#"INSERT INTO messaggi (sender_id, group_id, recipient_id, content, timestamp)
             VALUES (?, ?, ?, ?, ?)"#,
     )
     .bind(msg.sender_id)
@@ -27,7 +25,7 @@ where
 }
 
 pub async fn get_messages(pool: &SqlitePool, id_utente: i64, request: &GetMessagesRequest) -> Result<Vec<(i64, i64, String, String, String)>, sqlx::Error> {
-    let mut builder = QueryBuilder::new("SELECT m.id, m.sender_id, m.content, m.timestamp, u.username FROM messages m JOIN utenti u ON m.sender_id = u.id WHERE 1=1");
+    let mut builder = QueryBuilder::new("SELECT m.id, m.sender_id, m.content, m.timestamp, u.username FROM messaggi m JOIN utenti u ON m.sender_id = u.id WHERE 1=1");
     if let Some(group_id) = request.group_id {
         builder.push(" AND m.group_id = ").push_bind(group_id);
     } else if let Some(recipient_id) = request.recipient_id {
@@ -101,7 +99,7 @@ pub async fn init_db(pool: &SqlitePool) -> Result<(), sqlx::Error> {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             nome TEXT NOT NULL,
             creatore_id INTEGER NOT NULL,
-            FOREIGN KEY(creatore_id) REFERENCES utenti(id)
+            FOREIGN KEY(creatore_id) REFERENCES utenti(id) ON DELETE CASCADE
         )",
     )
     .execute(pool)
@@ -112,8 +110,8 @@ pub async fn init_db(pool: &SqlitePool) -> Result<(), sqlx::Error> {
         "CREATE TABLE IF NOT EXISTS utenti_gruppi (
             utente_id INTEGER NOT NULL,
             gruppo_id INTEGER NOT NULL,
-            FOREIGN KEY(utente_id) REFERENCES utenti(id),
-            FOREIGN KEY(gruppo_id) REFERENCES gruppi(id),
+            FOREIGN KEY(utente_id) REFERENCES utenti(id) ON DELETE CASCADE,
+            FOREIGN KEY(gruppo_id) REFERENCES gruppi(id) ON DELETE CASCADE,
             PRIMARY KEY(utente_id, gruppo_id)
         )",
     )
@@ -141,7 +139,7 @@ where
 
 
 pub async fn registra_utente(pool: &SqlitePool, username: &str, password: &str) -> Result<i64, String> {
-    // Inizia transazione per garantire atomicità
+    // Inizia transazione
     let mut tx = match pool.begin().await {
         Ok(tx) => tx,
         Err(e) => return Err(format!("500|Errore avvio transazione: {}", e)),
@@ -173,7 +171,7 @@ pub async fn registra_utente(pool: &SqlitePool, username: &str, password: &str) 
 
     let user_id = rec.last_insert_rowid();
 
-    // Commit della transazione
+    // Commit
     if let Err(e) = tx.commit().await {
         return Err(format!("500|Errore commit transazione: {}", e));
     }
@@ -215,7 +213,7 @@ pub async fn crea_gruppo(
     nome_gruppo: &str,
     creatore_id: i64,
 ) -> Result<i64, sqlx::Error> {
-    // Inizia transazione per garantire atomicità
+    // Inizia transazione
     let mut tx = match pool.begin().await {
         Ok(tx) => tx,
         Err(e) => return Err(e),
@@ -236,7 +234,7 @@ pub async fn crea_gruppo(
         .execute(&mut *tx)
         .await?;
 
-    // Commit della transazione
+    // Commit
     if let Err(e) = tx.commit().await {
         return Err(e);
     }
@@ -265,7 +263,7 @@ where
 pub async fn get_group_members<'a, E>(
     conn: E,
     group_id: i64,
-) -> Result<(i64, Vec<(i64, String)>), anyhow::Error>
+) -> Result<(i64, Vec<(i64, String)>), sqlx::Error>
 where
     E: sqlx::Executor<'a, Database = sqlx::Sqlite>,
 {
@@ -300,7 +298,7 @@ pub async fn remove_user_from_group<'a, E>(
 where
     E: sqlx::Executor<'a, Database = sqlx::Sqlite>,
 {
-    // Rimuovi la relazione utente-gruppo
+    
     let result = sqlx::query("DELETE FROM utenti_gruppi WHERE utente_id = ? AND gruppo_id = ?")
         .bind(user_id)
         .bind(group_id)
@@ -338,7 +336,7 @@ pub async fn leave_group_by_id<'a, E>(
 where
     E: sqlx::Executor<'a, Database = sqlx::Sqlite>,
 {
-    // Cancella la riga di associazione utente-gruppo
+    
     let result = sqlx::query("DELETE FROM utenti_gruppi WHERE gruppo_id = ? AND utente_id = ?")
         .bind(group_id)
         .bind(user_id)
@@ -414,7 +412,7 @@ pub async fn get_user_groups(username: &str, db: &sqlx::SqlitePool) -> Result<Ve
     Ok(groups)
 }
 
-/// Cambia il proprietario di un gruppo
+
 pub async fn cambia_proprietario_gruppo<'a, E>(
     conn: E,
     group_id: i64,
@@ -443,8 +441,8 @@ pub async fn create_inviti_table(pool: &SqlitePool) -> Result<(), sqlx::Error> {
             id_utente_invitato INTEGER NOT NULL,
             id_gruppo INTEGER NOT NULL,
             accettato BOOLEAN NOT NULL DEFAULT 0,
-            FOREIGN KEY (id_utente_invitante) REFERENCES utenti(id),
-            FOREIGN KEY (id_utente_invitato) REFERENCES utenti(id),
+            FOREIGN KEY (id_utente_invitante) REFERENCES utenti(id) ON DELETE CASCADE,
+            FOREIGN KEY (id_utente_invitato) REFERENCES utenti(id) ON DELETE CASCADE,
             FOREIGN KEY (id_gruppo) REFERENCES gruppi(id) ON DELETE CASCADE
         )
         "#
@@ -454,7 +452,7 @@ pub async fn create_inviti_table(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 */
-// Inserisce un nuovo invito
+
 pub async fn inserisci_invito<'a, E>(
     conn: E,
     id_utente_invitante: i64,
@@ -494,7 +492,7 @@ where
     Ok(exists.is_some())
 }
 
-// Accetta un invito (setta accettato=true)
+
 pub async fn accetta_invito<'a, E>(
     conn: E,
     id_utente_invitato: i64,
@@ -513,7 +511,7 @@ where
     Ok(result.rows_affected() > 0)
 }
 
-// Verifica se l'utente è già membro del gruppo
+
 pub async fn utente_in_gruppo<'a, E>(
     conn: E,
     id_utente: i64,

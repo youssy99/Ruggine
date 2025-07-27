@@ -1,11 +1,7 @@
 use crate::database::{crea_gruppo, aggiungi_utente_al_gruppo, get_group_name_by_id, inserisci_invito, invito_pendente, utente_in_gruppo, accetta_invito, remove_user_from_group, get_group_owner, delete_group_by_id, get_group_members, cambia_proprietario_gruppo, leave_group_by_id, group_exists, cancella_invito_pendente, get_username_by_id};
-use ruggine_models::{MessageType, ServerResponse, OutgoingMessage, UserGroupInfo};
-use std::net::SocketAddr;
-use std::sync::Arc;
-use sqlx::{SqlitePool, Transaction, Sqlite};
-use tokio::sync::RwLock;
-use std::collections::HashMap;
-use crate::server::{Users, Tx};
+use ruggine_models::{MessageType, ServerResponse, UserGroupInfo};
+use sqlx::SqlitePool;
+use crate::server::Users;
 use tokio_tungstenite::tungstenite::protocol::Message as WsMessage;
 use rand::prelude::SliceRandom;
 use log::info;
@@ -77,7 +73,7 @@ pub async fn handle_delete_group(
     
     match delete_group_by_id(&mut *tx, group_id).await {
         Ok(()) => {
-            // Commit della transazione
+            // Commit 
             if let Err(e) = tx.commit().await {
                 return Err(format!("500|Errore commit transazione: {}", e));
             }
@@ -89,27 +85,24 @@ pub async fn handle_delete_group(
                 message: format!("Il gruppo '{}' è stato cancellato", group_name),
             };
 
-            if let Ok(notification_json) = serde_json::to_string(&notification_to_members) {
-                let users_read = users.read().await;
-                let mut notified_count = 0;
+            let notification_json = serde_json::to_string(&notification_to_members).unwrap();
+            let users_read = users.read().await;
+            let mut notified_count = 0;
 
-                for (member_id, _member_name) in group_members {
-                    if let Some((_info, tx)) = users_read.get(&member_id) {
-                        if let Err(e) = tx.send(WsMessage::Text(notification_json.clone())) {
-                            eprintln!("Errore invio notifica cancellazione a {}: {}", member_id, e);
-                        } else {
-                            notified_count += 1;
-                            println!("Notifica cancellazione inviata a {}: {}", member_id, notification_json);
-                        }
+            for (member_id, _member_name) in group_members {
+                if let Some((_info, tx)) = users_read.get(&member_id) {
+                    if let Err(e) = tx.send(WsMessage::Text(notification_json.clone())) {
+                        eprintln!("Errore invio notifica cancellazione a {}: {}", member_id, e);
                     } else {
-                        println!("Membro {} non connesso, impossibile inviare notifica cancellazione", member_id);
+                        notified_count += 1;
+                        println!("Notifica cancellazione inviata a {}: {}", member_id, notification_json);
                     }
+                } else {
+                    println!("Membro {} non connesso, impossibile inviare notifica cancellazione", member_id);
                 }
-
-                println!("Notifiche di cancellazione inviate a {} membri connessi del gruppo {}", notified_count, group_name);
-            } else {
-                eprintln!("Errore serializzazione notifica cancellazione");
             }
+
+            println!("Notifiche di cancellazione inviate a {} membri connessi del gruppo {}", notified_count, group_name);
 
             Ok(())
         }
@@ -181,7 +174,7 @@ pub async fn handle_remove_member(
     // Usa la funzione esistente remove_user_from_group
     match remove_user_from_group(&mut *tx, group_id, user_id).await {
         Ok(()) => {
-            // Commit della transazione
+            // Commit 
             if let Err(e) = tx.commit().await {
                 return Err(format!("500|Errore commit transazione: {}", e));
             }
@@ -199,19 +192,16 @@ pub async fn handle_remove_member(
                 message: format!("Sei stato rimosso dal gruppo '{}'", group_name),
             };
 
-            if let Ok(notification_json) = serde_json::to_string(&notification_to_removed_user) {
-                let users_read = users.read().await;
-                if let Some((_info, tx)) = users_read.get(&user_id) {
-                    if let Err(e) = tx.send(WsMessage::Text(notification_json.clone())) {
-                        eprintln!("Errore invio notifica rimozione a {}: {}", user_id, e);
-                    } else {
-                        println!("Notifica rimozione inviata a {}: {}", user_id, notification_json);
-                    }
+            let notification_json = serde_json::to_string(&notification_to_removed_user).unwrap();
+            let users_read = users.read().await;
+            if let Some((_info, tx)) = users_read.get(&user_id) {
+                if let Err(e) = tx.send(WsMessage::Text(notification_json.clone())) {
+                    eprintln!("Errore invio notifica rimozione a {}: {}", user_id, e);
                 } else {
-                    println!("Utente rimosso {} non connesso, impossibile inviare notifica", user_id);
+                    println!("Notifica rimozione inviata a {}: {}", user_id, notification_json);
                 }
             } else {
-                eprintln!("Errore serializzazione notifica rimozione");
+                println!("Utente rimosso {} non connesso, impossibile inviare notifica", user_id);
             }
 
             Ok(response)
@@ -326,7 +316,7 @@ pub async fn handle_group_message(
                 };
             }
 
-            // Commit della transazione
+            // Commit
             if let Err(e) = tx.commit().await {
                 return ServerResponse::Error {
                     code: 500,
@@ -398,7 +388,7 @@ pub async fn handle_group_message(
                 };
             }
 
-            // Commit della transazione
+            // Commit 
             if let Err(e) = tx.commit().await {
                 return ServerResponse::Error {
                     code: 500,
@@ -462,7 +452,7 @@ pub async fn handle_leave_group(
         };
 
         // Rimuovi il proprietario dalla lista membri
-        let mut remaining: Vec<(i64, String)> = members.into_iter().filter(|(uid,_)| *uid != user_id).collect();
+        let remaining: Vec<(i64, String)> = members.into_iter().filter(|(uid,_)| *uid != user_id).collect();
         
         if remaining.is_empty() {
             // Era l'unico membro: cancella il gruppo
@@ -500,7 +490,7 @@ pub async fn handle_leave_group(
                                 return Err(format!("500|Errore commit transazione: {}", e));
                             }
 
-                            // Prepara UserGroupInfo
+                            
                             let group_info = UserGroupInfo {
                                 group_id,
                                 group_name: group_name.clone(),
@@ -548,7 +538,7 @@ pub async fn handle_leave_group(
         // Utente normale che lascia il gruppo
         match leave_group_by_id(&mut *tx, user_id, group_id).await {
             Ok(()) => {
-                // Commit della transazione
+                // Commit 
                 if let Err(e) = tx.commit().await {
                     return Err(format!("500|Errore commit transazione: {}", e));
                 }
@@ -610,7 +600,7 @@ pub async fn handle_reject_invite(
     // Cancella l'invito pendente 
     match cancella_invito_pendente(&mut *tx, user_id, group_id).await {
         Ok(true) => {
-            // Commit della transazione
+            // Commit 
             if let Err(e) = tx.commit().await {
                 return Err(format!("500|Errore commit transazione: {}", e));
             }

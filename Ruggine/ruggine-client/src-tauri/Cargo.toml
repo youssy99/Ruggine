@@ -27,4 +27,3 @@ sqlx = { version = "0.7", features = ["runtime-tokio", "sqlite", "macros", "chro
 anyhow = "1.0"
 ruggine-client = { path = "../" }
 ruggine-models = { path = "../../ruggine-models" }
-ruggine-server = { path = "../../ruggine-server" }

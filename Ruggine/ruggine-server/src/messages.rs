@@ -1,6 +1,5 @@
 use ruggine_models::{PersistentMessage, IncomingMessage, OutgoingMessage, GetMessagesRequest, ServerResponse};
 use std::net::SocketAddr;
-use std::sync::Arc;
 use sqlx::SqlitePool;
 use log::info;
 use crate::database;
@@ -124,7 +123,7 @@ pub async fn handle_chat_message(
         timestamp: message.timestamp.clone(),
     };
 
-    // Salva il messaggio nella transazione
+    
     let message_id = match database::save_message(&mut *tx, &persistent).await {
         Ok(id) => {
             info!("[messages] Messaggio salvato con ID: {}", id);
@@ -137,7 +136,7 @@ pub async fn handle_chat_message(
         }
     };
 
-    // Commit della transazione
+    // Commit 
     if let Err(e) = tx.commit().await {
         return Err(format!("500|Errore commit transazione: {}", e));
     }
@@ -190,7 +189,6 @@ pub async fn handle_chat_message(
 pub async fn handle_get_messages(
     request: &GetMessagesRequest,
     db: SqlitePool,
-    _users: Users,
     id_utente: i64
 ) -> Result<Vec<OutgoingMessage>, String> {
     // Validazione esistenza destinatario/gruppo

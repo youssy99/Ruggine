@@ -12,12 +12,10 @@ use tokio_tungstenite::accept_async;
 use tokio_tungstenite::tungstenite::protocol::Message;
 use tokio_tungstenite::tungstenite::protocol::Message as WsMessage;
 
-use crate::database::{delete_group_by_id, get_group_members, get_group_name_by_id, get_user_groups, leave_group_by_id, login_utente, registra_utente, remove_user_from_group};
+use crate::database::{get_group_members, get_user_groups, login_utente, registra_utente};
 use crate::groups::{handle_create_group, handle_group_message};
 use crate::messages::{handle_chat_message, handle_get_messages, validate_get_messages_request, validate_incoming_message};
-use ruggine_models::{GetMessagesRequest, IncomingMessage, MessageType, OutgoingMessage, PersistentMessage, ServerResponse};
-use rand::seq::SliceRandom;
-use rand::thread_rng;
+use ruggine_models::{MessageType, ServerResponse};
 
 #[derive(Debug, Clone)]
 pub struct UserInfo { pub id_utente: i64, pub username: String }
@@ -167,7 +165,7 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                     send_error(write.clone(), "409|Sei già autenticato.").await;
                                 }
                                 MessageType::Text { message } => {
-                                    if let Some(ref user) = username {
+                                    if let Some(ref _user) = username {
                                         if let Err(err_msg) = validate_incoming_message(&message) {
                                             send_error(write.clone(), &err_msg).await;
                                             continue;
@@ -180,12 +178,12 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                     }
                                 }
                                 MessageType::GetMessages { request } => {
-                                    if let Some(ref user) = username {
+                                    if let Some(ref _user) = username {
                                         if let Err(err_msg) = validate_get_messages_request(&request) {
                                             send_error(write.clone(), &err_msg).await;
                                             continue;
                                         }
-                                        match handle_get_messages(&request, db.clone(), users.clone(), id_utente).await {
+                                        match handle_get_messages(&request, db.clone(), id_utente).await {
                                             Ok(messages) => {
                                                 let server_response = ServerResponse::MessageHistory { messages };
                                                 let json = serde_json::to_string(&server_response).unwrap();
@@ -208,16 +206,10 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                     if let Some(_) = username {
                                         let response = handle_create_group(&group_name, id_utente, db.clone()).await;
                                         match response {
-                                            ServerResponse::GroupCreated { group_id } => {
-                                                match serde_json::to_string(&response) {
-                                                    Ok(json) => {
-                                                        let mut w = write.lock().await;
-                                                        let _ = w.send(Message::Text(json)).await;
-                                                    }
-                                                    Err(e) => {
-                                                        send_error(write.clone(), &format!("500|Errore serializzazione risposta: {}", e)).await;
-                                                    }
-                                                }
+                                            ServerResponse::GroupCreated { group_id: _ } => {
+                                                let json = serde_json::to_string(&response).unwrap();
+                                                let mut w = write.lock().await;
+                                                let _ = w.send(Message::Text(json)).await;
                                             }
                                             ServerResponse::Error { code, error } => {
                                                 send_error(write.clone(), &format!("{}|{}", code, error)).await;
@@ -231,11 +223,11 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                     }
                                 }
                                 MessageType::Invite { .. } | MessageType::JoinGroup { .. } => {
-                                    if let Some(ref user) = username {
+                                    if let Some(ref _user) = username {
                                         let response = handle_group_message(&msg_type, &id_utente, db.clone()).await;
                                         println!("Risposta: {:?}", response);
 
-                                        if let MessageType::Invite { username: invited_username, group_id, .. } = &msg_type {
+                                        if let MessageType::Invite { username: _invited_username, group_id, .. } = &msg_type {
                                             if let ServerResponse::InviteSent { group_name, invited_user_id, invited_username } = &response {
                                                 let users_read = users.read().await;
                                                 let owner_username = match users_read.get(&id_utente) {
@@ -253,19 +245,16 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                                         group_name: group_name.clone(),
                                                     };
 
-                                                if let Ok(response_json) = serde_json::to_string(&invite_notification) {
-                                                    let users_read = users.read().await;
-                                                    if let Some((_info, tx)) = users_read.get(invited_user_id) {
-                                                        if let Err(e) = tx.send(WsMessage::Text(response_json.clone())) {
-                                                            eprintln!("Errore invio notifica invito a {}: {}", invited_user_id, e);
-                                                        } else {
-                                                            println!("Notifica invito inviata a {} ({}): {}", invited_user_id, invited_username, response_json);
-                                                        }
+                                                let response_json = serde_json::to_string(&invite_notification).unwrap();
+                                                let users_read = users.read().await;
+                                                if let Some((_info, tx)) = users_read.get(invited_user_id) {
+                                                    if let Err(e) = tx.send(WsMessage::Text(response_json.clone())) {
+                                                        eprintln!("Errore invio notifica invito a {}: {}", invited_user_id, e);
                                                     } else {
-                                                        println!("Utente invitato {} ({}) non connesso, impossibile inviare notifica", invited_user_id, invited_username);
+                                                        println!("Notifica invito inviata a {} ({}): {}", invited_user_id, invited_username, response_json);
                                                     }
                                                 } else {
-                                                    eprintln!("Errore serializzazione notifica invito");
+                                                    println!("Utente invitato {} ({}) non connesso, impossibile inviare notifica", invited_user_id, invited_username);
                                                 }
                                             } else {
                                                 println!("La risposta non è un InviteSent, nessuna notifica inviata.");
@@ -273,15 +262,9 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                         }
 
                                         // Risposta al mittente
-                                        match serde_json::to_string(&response) {
-                                            Ok(json) => {
-                                                let mut w = write.lock().await;
-                                                let _ = w.send(Message::Text(json)).await;
-                                            }
-                                            Err(e) => {
-                                                send_error(write.clone(), &format!("500|Errore serializzazione risposta: {}", e)).await;
-                                            }
-                                        }
+                                        let json = serde_json::to_string(&response).unwrap();
+                                        let mut w = write.lock().await;
+                                        let _ = w.send(Message::Text(json)).await;
                                     } else {
                                         send_error(write.clone(), "401|Utente non autenticato").await;
                                     }
@@ -304,10 +287,9 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                         match get_group_members(&db, group_id).await {
                                             Ok((group_id, members)) => {
                                                 let response = ServerResponse::GroupMembers { group_id, members };
-                                                if let Ok(json) = serde_json::to_string(&response) {
-                                                    let mut w = write.lock().await;
-                                                    let _ = w.send(Message::Text(json)).await;
-                                                }
+                                                let json = serde_json::to_string(&response).unwrap();
+                                                let mut w = write.lock().await;
+                                                let _ = w.send(Message::Text(json)).await;
                                             }
                                             Err(e) => {
                                                 send_error(write.clone(), &format!("500|Errore nel recupero membri: {}", e)).await;
@@ -321,10 +303,9 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                     if let Some(ref _username_val) = username {
                                         match crate::groups::handle_remove_member(group_id, user_id, id_utente, db.clone(), users.clone()).await {
                                             Ok(response) => {
-                                                if let Ok(json) = serde_json::to_string(&response) {
-                                                    let mut w = write.lock().await;
-                                                    let _ = w.send(Message::Text(json)).await;
-                                                }
+                                                let json = serde_json::to_string(&response).unwrap();
+                                                let mut w = write.lock().await;
+                                                let _ = w.send(Message::Text(json)).await;
                                             }
                                             Err(error_msg) => {
                                                 send_error(write.clone(), &error_msg).await;
@@ -352,10 +333,9 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                     if let Some(ref _username_val) = username {
                                         match crate::groups::handle_leave_group(group_id, id_utente, db.clone(), users.clone()).await {
                                             Ok(response) => {
-                                                if let Ok(json) = serde_json::to_string(&response) {
-                                                    let mut w = write.lock().await;
-                                                    let _ = w.send(Message::Text(json)).await;
-                                                }
+                                                let json = serde_json::to_string(&response).unwrap();
+                                                let mut w = write.lock().await;
+                                                let _ = w.send(Message::Text(json)).await;
                                             }
                                             Err(error_msg) => {
                                                 send_error(write.clone(), &error_msg).await;
@@ -371,10 +351,9 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                         match groups {
                                             Ok(group_list) => {
                                                 let response = ServerResponse::UserGroups { groups: group_list };
-                                                if let Ok(json) = serde_json::to_string(&response) {
-                                                    let mut w = write.lock().await;
-                                                    let _ = w.send(Message::Text(json)).await;
-                                                }
+                                                let json = serde_json::to_string(&response).unwrap();
+                                                let mut w = write.lock().await;
+                                                let _ = w.send(Message::Text(json)).await;
                                             }
                                             Err(e) => {
                                                 send_error(write.clone(), &format!("500|Errore DB: {}", e)).await;
@@ -392,10 +371,9 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                                     ruggine_models::InviteInfo { owner_id, owner_username, group_id, group_name }
                                                 }).collect();
                                                 let response = ServerResponse::PendingInvites { invites: invites_vec };
-                                                if let Ok(json) = serde_json::to_string(&response) {
-                                                    let mut w = write.lock().await;
-                                                    let _ = w.send(Message::Text(json)).await;
-                                                }
+                                                let json = serde_json::to_string(&response).unwrap();
+                                                let mut w = write.lock().await;
+                                                let _ = w.send(Message::Text(json)).await;
                                             }
                                             Err(e) => {
                                                 send_error(write.clone(), &format!("500|Errore DB: {}", e)).await;
@@ -409,10 +387,9 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                     if let Some(ref _username_val) = username {
                                         match crate::groups::handle_reject_invite(group_id, id_utente, db.clone()).await {
                                             Ok(response) => {
-                                                if let Ok(json) = serde_json::to_string(&response) {
-                                                    let mut w = write.lock().await;
-                                                    let _ = w.send(Message::Text(json)).await;
-                                                }
+                                                let json = serde_json::to_string(&response).unwrap();
+                                                let mut w = write.lock().await;
+                                                let _ = w.send(Message::Text(json)).await;
                                             }
                                             Err(error_msg) => {
                                                 send_error(write.clone(), &error_msg).await;
@@ -427,10 +404,9 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                         match crate::database::get_all_users(&db, id_utente).await {
                                             Ok(users) => {
                                                 let response = ServerResponse::AllUsers { users };
-                                                if let Ok(json) = serde_json::to_string(&response) {
-                                                    let mut w = write.lock().await;
-                                                    let _ = w.send(Message::Text(json)).await;
-                                                }
+                                                let json = serde_json::to_string(&response).unwrap();
+                                                let mut w = write.lock().await;
+                                                let _ = w.send(Message::Text(json)).await;
                                             }
                                             Err(e) => {
                                                 send_error(write.clone(), &format!("500|Errore DB: {}", e)).await;
@@ -456,9 +432,6 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                         send_error(write.clone(), "401|Utente non autenticato, impossibile eseguire logout").await;
                                         continue;
                                     }
-                                }
-                                _ => {
-                                    send_error(write.clone(), "400|Tipo messaggio non gestito").await;
                                 }
                             }
                         }
