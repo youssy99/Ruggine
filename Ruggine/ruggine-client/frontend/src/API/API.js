@@ -1,113 +1,155 @@
-import wsManager from "./WebSocketManager";
+// API.js (versione che NON apre nuove WS)
+import ws from "./WebSocketManager";
 
 const API = {
-  connect: async () => {
-    await wsManager.connect();
-  },
+  connect: () => ws.connect(),
 
   login: async (username, password) => {
-    const response = await wsManager.login(username, password);
-    if (response.type === "LoginResponse") {
-      return {
-        userId: response.user_id,
-        username: response.username,
-      };
-    } else {
-      throw new Error(response.error || "Errore login");
-    }
+    const resp = await ws.request(
+      { type: "LoginRequest", username, password },
+      { expect: (m) => m?.type === "LoginResponse" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error || "Errore login");
+    return { userId: resp.user_id, username: resp.username };
   },
 
   signup: async (username, password) => {
-    console.log("ASADASD");
-    const response = await wsManager.signup(username, password);
-    if (response.type === "RegisterResponse") {
-      return {
-        userId: response.user_id,
-        username: response.username,
-      };
-    } else {
-      throw new Error(response.error || "Errore Registrazione");
-    }
+    const resp = await ws.request(
+      { type: "RegisterRequest", username, password },
+      { expect: (m) => m?.type === "RegisterResponse" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error || "Errore registrazione");
+    return { userId: resp.user_id, username: resp.username };
   },
 
   logout: async () => {
-    const response = await wsManager.logout();
-    return response;
+    const resp = await ws.request(
+      { type: "LogoutRequest" },
+      { expect: (m) => m?.type === "LogoutResponse" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error || "Errore logout");
+    return resp;
   },
 
   listAllUsersExcept: async (userId) => {
-    const response = await wsManager.listAllUsersExcept(userId);
-    return response;
+    const resp = await ws.request(
+      { type: "RequestAllUsers", user_id: userId }, // il server ignora user_id, ma lo lasciamo
+      { expect: (m) => m?.type === "AllUsers" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
   listUserGroups: async () => {
-    const response = await wsManager.listUserGroups();
-    return response;
+    const resp = await ws.request(
+      { type: "RequestUserGroups" },
+      { expect: (m) => m?.type === "UserGroups" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
   getMessages: async (request) => {
-    const response = await wsManager.getMessages(request);
-    return response;
+    const resp = await ws.request(
+      { type: "GetMessages", request },
+      { expect: (m) => m?.type === "MessageHistory" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
+  // Invio messaggio: il tuo server non risponde obbligatoriamente al mittente.
+  // Quindi: niente await della risposta; fai UI ottimistica e, se il server fa echo, lo riceverai via push.
   sendMessage: async (incomingMessage) => {
-    const response = await wsManager.sendMsg(incomingMessage);
-    return response;
-  },
-
-  listAllUserGroups: async () => {
-    const response = await wsManager.listAllUserGroups();
-    return response;
+    await ws.send({ type: "Text", message: incomingMessage });
+    return { ok: true };
   },
 
   listAllGroupMembers: async (groupId) => {
-    const response = await wsManager.listAllGroupMembers(groupId);
-    return response;
+    const resp = await ws.request(
+      { type: "RequestGroupMembers", group_id: groupId },
+      { expect: (m) => m?.type === "GroupMembers" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
   leaveGroup: async (groupId) => {
-    const response = await wsManager.leaveGroup(groupId);
-    return response;
+    const resp = await ws.request(
+      { type: "LeaveGroup", group_id: groupId },
+      { expect: (m) => m?.type === "LeftGroup" || m?.type === "Error" } // metti il vostro tipo reale
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
   deleteGroup: async (groupId) => {
-    const response = await wsManager.deleteGroup(groupId);
-    return response;
+    const resp = await ws.request(
+      { type: "DeleteGroup", group_id: groupId },
+      { expect: (m) => m?.type === "GroupDeleted" || m?.type === "Error" } // tipo reale del vostro ServerResponse
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
-  createGroup: async(groupName) => {
-    const response = await wsManager.createGroup(groupName);
-    return response;
+  createGroup: async (groupName) => {
+    const resp = await ws.request(
+      { type: "CreateGroup", group_name: groupName },
+      { expect: (m) => m?.type === "GroupCreated" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
-  inviteUser: async(username, groupId) => {
-    const response = await wsManager.inviteUser(username, groupId);
-    return response;
+  inviteUser: async (username, groupId) => {
+    const resp = await ws.request(
+      { type: "Invite", username, group_id: groupId },
+      { expect: (m) => m?.type === "InviteSent" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
-  joinGroup: async(groupId) => {
-    const response = await wsManager.joinGroup(groupId);
-    return response;
+  joinGroup: async (groupId) => {
+    const resp = await ws.request(
+      { type: "JoinGroup", group_id: groupId },
+      { expect: (m) => m?.type === "UserAddedToGroup" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
-  removeMember: async(groupId, userId) => {
-    const response = await wsManager.removeMember(groupId, userId);
-    return response;
+  removeMember: async (groupId, userId) => {
+    const resp = await ws.request(
+      { type: "RemoveMember", group_id: groupId, user_id: userId },
+      { expect: (m) => m?.type === "UserRemovedFromGroup" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
-  listAllPendingInvites: async() => {
-    const response = await wsManager.listAllPendingInvites();
-    return response;
+  listAllPendingInvites: async () => {
+    const resp = await ws.request(
+      { type: "RequestPendingInvites" },
+      { expect: (m) => m?.type === "PendingInvites" || m?.type === "Error" }
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
-  rejectInvite: async(groupId) => {
-    const response = await wsManager.rejectInvite(groupId);
-    return response;
+  rejectInvite: async (groupId) => {
+    const resp = await ws.request(
+      { type: "RejectInvite", group_id: groupId },
+      { expect: (m) => m?.type === "InviteRejected" || m?.type === "Error" } // tipo reale
+    );
+    if (resp.type === "Error") throw new Error(resp.error);
+    return resp;
   },
 
-  disconnect: () => {
-    wsManager.close();
-  },
+  // ascolto push (messaggi, inviti, ecc.)
+  on: (type, handler) => ws.on(type, handler),
+
+  disconnect: () => ws.close(),
 };
 
 export default API;

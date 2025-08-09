@@ -1,204 +1,147 @@
+// WebSocketManager.js
 class WebSocketManager {
-    constructor() {
-        this.socket = null;
-        this.pendingResolvers = [];
-    }
+  constructor() {
+    this.url = "ws://127.0.0.1:8080";
+    this.socket = null;
+    this.isConnecting = false;
 
-    connect() {
-        return new Promise((resolve, reject) => {
-            this.socket = new WebSocket("ws://127.0.0.1:8080");
+    this.listenersByType = new Map(); // Map<type, Set<fn>>
+    this.pending = new Set();         // Set<{expect, resolve, reject, timeoutId}>
+    this.heartbeat = null;
 
-            this.socket.onopen = () => {
-                console.log("✅ WebSocket connesso");
-                resolve();
-            };
+    this.backoff = 500;
+    this.maxBackoff = 8000;
+  }
 
-            this.socket.onerror = (err) => {
-                console.error("Errore WebSocket:", err);
-                reject(err);
-            };
+  on(type, handler) {
+    if (!this.listenersByType.has(type)) this.listenersByType.set(type, new Set());
+    this.listenersByType.get(type).add(handler);
+    return () => this.listenersByType.get(type)?.delete(handler);
+  }
 
-            this.socket.onmessage = (event) => {
-                const data = JSON.parse(event.data);
-                const resolver = this.pendingResolvers.shift();
-                if (resolver) resolver(data);
-            };
-        });
-    }
+  async connect() {
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) return;
+    if (this.isConnecting) return;
+    this.isConnecting = true;
 
-    async sendMessage(message) {
-        if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
-            await this.connect(); // connetti automaticamente se non connesso
+    await new Promise((resolve) => {
+      const ws = new WebSocket(this.url);
+      this.socket = ws;
+
+      ws.onopen = () => {
+        this.isConnecting = false;
+        this.backoff = 500;
+        this.startHeartbeat();
+        resolve();
+      };
+
+      ws.onmessage = (ev) => this._handleMessage(ev.data);
+      ws.onerror = (e) => console.error("WS error:", e);
+      ws.onclose = () => {
+        this.stopHeartbeat();
+        // rigetta tutte le RPC pendenti
+        for (const p of this.pending) {
+          clearTimeout(p.timeoutId);
+          p.reject(new Error("WebSocket closed"));
         }
+        this.pending.clear();
+        this._reconnect();
+      };
+    });
+  }
 
-        return new Promise((resolve, reject) => {
-            this.pendingResolvers.push(resolve);
-            this.socket.send(JSON.stringify(message));
-        });
+  _reconnect() {
+    if (this.isConnecting) return;
+    const wait = this.backoff;
+    this.backoff = Math.min(this.backoff * 2, this.maxBackoff);
+    setTimeout(() => this.connect().catch(() => {}), wait);
+  }
+
+  startHeartbeat() {
+    this.stopHeartbeat();
+    this.heartbeat = setInterval(() => {
+      if (this.socket?.readyState === WebSocket.OPEN) {
+        this.socket.send(JSON.stringify({ type: "Ping" })); // lato server viene ignorato, va bene
+      }
+    }, 25000);
+  }
+  stopHeartbeat() {
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    this.heartbeat = null;
+  }
+
+  async ensureOpen() {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+      await this.connect();
     }
+  }
 
+  async send(obj) {
+    await this.ensureOpen();
+    this.socket.send(JSON.stringify(obj));
+  }
 
-    async login(username, password) {
-        const message = {
-            type: "LoginRequest",
-            username,
-            password,
-        };
-        const response = await this.sendMessage(message);
-        return response;
+  // RPC senza correlationId: risolve quando arriva un messaggio che soddisfa `expect(msg)`
+  request(obj, { expect, timeoutMs = 10000 } = {}) {
+    if (typeof expect !== "function") {
+      throw new Error("request requires an expect(msg) predicate");
     }
-
-    async signup(username, password) {
-        const message = {
-            type: "RegisterRequest",
-            username,
-            password
-        };
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    async logout() {
-        const message = {
-            type: "LogoutRequest",
-        };
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    async listAllUsersExcept(userId) {
-        const message = {
-            type: "RequestAllUsers",
-            user_id: userId,
-        };
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    async listUserGroups() {
-        const message = {
-            type: "RequestUserGroups",
-        };
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-
-    async getMessages(request) {
-        const message = {
-            type: "GetMessages",
-            request
-        };
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    async sendMsg(incomingMessage) {
-        const message = {
-            type: "Text",
-            message: incomingMessage,
-        };
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    async listAllUserGroups() {
-        const message = {
-            type: "RequestUserGroups",
-        };
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    async listAllGroupMembers(groupId) {
-        const message = {
-            type: "RequestGroupMembers",
-            group_id: groupId,
-        };
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    async leaveGroup(groupId) {
-        const message = {
-            type: "LeaveGroup",
-            group_id: groupId,
-        };
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    async deleteGroup(groupId) {
-        const message = {
-            type: "DeleteGroup",
-            group_id: groupId,
-        };
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    async createGroup(groupName) {
-        const message = {
-            type: "CreateGroup",
-            group_name: groupName,
-        };
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    async inviteUser(username, groupId) {
-        const message = {
-            type: "Invite",
-            username: username,
-            group_id: groupId,
+    return new Promise(async (resolve, reject) => {
+      await this.ensureOpen();
+      const timeoutId = setTimeout(() => {
+        for (const p of this.pending) {
+          if (p.resolve === resolve) this.pending.delete(p);
         }
-        const response = await this.sendMessage(message);
-        return response;
+        reject(new Error(`WS request timeout for type=${obj?.type || "?"}`));
+      }, timeoutMs);
+
+      const pendingEntry = { expect, resolve, reject, timeoutId };
+      this.pending.add(pendingEntry);
+
+      try {
+        this.socket.send(JSON.stringify(obj));
+      } catch (e) {
+        clearTimeout(timeoutId);
+        this.pending.delete(pendingEntry);
+        reject(e);
+      }
+    });
+  }
+
+  _handleMessage(raw) {
+    let data;
+    try { data = JSON.parse(raw); } catch { return; }
+    const { type } = data || {};
+
+    // 1) prova a soddisfare eventuali RPC in attesa
+    let matched = false;
+    for (const p of Array.from(this.pending)) {
+      if (p.expect(data)) {
+        matched = true;
+        clearTimeout(p.timeoutId);
+        this.pending.delete(p);
+        p.resolve(data);
+        // non break: in teoria un messaggio potrebbe soddisfare più matcher,
+        // ma in pratica diamo per scontato 1:1; se vuoi, metti break;
+        break;
+      }
     }
 
-    async joinGroup(groupId){
-        const message = {
-            type: "JoinGroup",
-            group_id: groupId,
-        }
-        const response = await this.sendMessage(message);
-        return response;
+    // 2) sempre dispatch agli ascoltatori per tipo (anche se ha risolto una RPC)
+    if (type && this.listenersByType.has(type)) {
+      for (const fn of this.listenersByType.get(type)) {
+        try { fn(data); } catch (e) { console.error(e); }
+      }
     }
+  }
 
-    async removeMember(groupId, userId){
-        const message = {
-            type: "RemoveMember",
-            group_id: groupId,
-            user_id: userId,
-        }
-        const response = await this.sendMessage(message);
-        return response;
-    }
-    
-    async listAllPendingInvites(){
-        const message = {
-            type: "RequestPendingInvites",
-        }
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    async rejectInvite(groupId){
-        const message = {
-            type: "RejectInvite",
-            group_id: groupId,
-        }
-        const response = await this.sendMessage(message);
-        return response;
-    }
-
-    close() {
-        if (this.socket) {
-            this.socket.close();
-            this.socket = null;
-        }
-    }
+  close() {
+    this.stopHeartbeat();
+    this.socket?.close();
+    this.socket = null;
+    this.isConnecting = false;
+  }
 }
 
-const wsManager = new WebSocketManager();
-export default wsManager;
+const ws = new WebSocketManager();
+export default ws;

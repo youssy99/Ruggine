@@ -6,6 +6,40 @@ import { useMatch } from "react-router";
 import API from "../API/API.js";
 import styles from "../styles/chat.module.css";
 
+
+// riconosce un messaggio push del server “verosimile”
+function coerceIncomingMessage(evt) {
+    const m = evt?.message;
+    if (!m || !m.content) return null;
+    // usa group_id se presente, altrimenti recipient_id
+    const targetGroupId = m.group_id ?? m.recipient_id ?? null;
+    return {
+        message_id: m.message_id,
+        sender_id: m.sender_id,
+        sender_name: m.sender_name,
+        content: m.content,
+        recipient_id: m.recipient_id,
+        group_id: m.group_id ?? null,
+        target_group_id: targetGroupId,
+        timestamp: m.timestamp,
+    };
+}
+
+function sameChannel(msg, { isGroup, chatId, currentUserId }) {
+    const id = Number(chatId);
+    if (isGroup) {
+        // per i gruppi confronta con il “target” (group_id o recipient_id)
+        return Number(msg.target_group_id) === id;
+    }
+    return (
+        (Number(msg.sender_id) === id && Number(msg.recipient_id) === Number(currentUserId)) ||
+        (Number(msg.sender_id) === Number(currentUserId) && Number(msg.recipient_id) === id)
+    );
+}
+
+
+
+
 function Chat(props) {
     const location = useLocation();
     const [messages, setMessages] = useState([]);
@@ -35,7 +69,44 @@ function Chat(props) {
             }
         };
         loadMessages();
-    }, [location.key]);   // ogni apertura della stessa route ritriggera
+    }, [isGroup, chatId]);
+
+    useEffect(() => {
+        // ascolta diversi possibili tipi di evento; logga se ne appare uno nuovo
+        const handlers = [];
+        const off = API.on("NewMessage", (evt) => {
+            const coerced = coerceIncomingMessage(evt);
+            if (!coerced) return;
+            if (!sameChannel(coerced, { isGroup, chatId, currentUserId: props.userId })) return;
+            setMessages((prev) => {
+                const isMine = Number(coerced.sender_id) === Number(props.userId);
+                if (isMine) {
+                    const idx = prev.findIndex(m =>
+                        String(m.message_id).startsWith("tmp-") &&
+                        Number(m.sender_id) === Number(props.userId) &&
+                        m.content === coerced.content &&
+                        // stessa conversazione già garantita da sameChannel
+                        Math.abs(new Date(m.timestamp) - new Date(coerced.timestamp)) < 5000
+                    );
+                    if (idx !== -1) {
+                        const copy = [...prev];
+                        copy[idx] = coerced; // rimpiazza il tmp con l'ID reale
+                        return copy;
+                    }
+                }
+                // dedup semplice su message_id
+                if (prev.some(m => String(m.message_id) === String(coerced.message_id))) return prev;
+                return [...prev, coerced];
+            });
+        });
+        handlers.push(off);
+
+        // debug: vedi tipi in arrivo mentre sviluppi
+        const offUnknown = API.on("Error", (e) => console.warn("WS Error:", e));
+        handlers.push(offUnknown);
+
+        return () => handlers.forEach(off => off());
+    }, [isGroup, chatId]);
 
     // 2. Effettua lo scroll verso il basso ogni volta che cambia messages
     useEffect(() => {
@@ -65,16 +136,16 @@ function Chat(props) {
         };
 
         try {
-            await API.sendMessage(incomingMessage);
-
+            const tempId = `tmp-${Date.now()}`;
             const newMessage = {
                 ...incomingMessage,
                 sender_id: props.userId,
                 sender_name: "Tu",
-                message_id: Date.now(),
+                message_id: tempId,
             };
 
             setMessages((prev) => [...prev, newMessage]);
+            await API.sendMessage(incomingMessage);
             setText("");
         } catch (err) {
             console.error("Errore invio messaggio:", err);

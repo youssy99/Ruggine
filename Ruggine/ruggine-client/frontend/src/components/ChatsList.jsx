@@ -140,7 +140,26 @@ function ChatsList(props) {
         }
 
         loadUsers();
-    }, []);
+        // eventi push
+        const offs = [];
+        offs.push(API.on("InviteReceived", (evt) => {
+            // aggiorna i pending invites “in tempo reale”
+            setPendingInvites((prev) => {
+                const exists = prev.some(i => i.group_id === evt.group_id);
+                return exists ? prev : [{ group_id: evt.group_id, group_name: evt.group_name }, ...prev];
+            });
+        }));
+        offs.push(API.on("UserRemovedFromGroup", (evt) => {
+            // togli il gruppo dalla lista
+            setChats((prev) => prev.filter(g => Number(g.id) !== Number(evt.group_id)));
+            // se stavi guardando i membri, chiudi il box
+            setBoxGroupMemberVisible(false);
+        }));
+        offs.push(API.on("GroupDeleted", (evt) => {
+            setChats((prev) => prev.filter(g => Number(g.id) !== Number(evt.group_id)));
+        }));
+        return () => offs.forEach(off => off());
+    }, [props.userId, chats])
 
     useEffect(() => {
         const loadChats = async () => {
@@ -151,7 +170,7 @@ function ChatsList(props) {
                     setChats(users);
                 } else {
                     // Carica i gruppi associati all'utente loggato
-                    const response = await API.listAllUserGroups();
+                    const response = await API.listUserGroups();
                     console.log(response);
                     if (response.type === "UserGroups") {
                         // response.groups è un array di gruppi, esempio: [{id, name, ...}, ...]
@@ -230,6 +249,7 @@ function ChatsList(props) {
                 <BoxPendingInvites
                     onClose={() => setBoxPendingInvitesVisible(false)}
                     pendingInvites={pendingInvites}
+                    setPendingInvites={setPendingInvites}
                     feedbackMessage={feedbackMessage}
                     feedbackType={feedbackType}
                 />
@@ -365,6 +385,7 @@ function BoxCreateGroup({
 
 function BoxPendingInvites({
     pendingInvites,
+    setPendingInvites,
     feedbackMessage,
     feedbackType,
     onClose
@@ -372,6 +393,7 @@ function BoxPendingInvites({
     const handleAccept = async (groupId) => {
         try {
             await API.joinGroup(groupId);
+            setPendingInvites(prev => prev.filter(i => i.group_id !== groupId));
             onClose(); // chiude il box
         } catch (err) {
             console.error("Errore nell'accettare l'invito:", err);
@@ -381,6 +403,7 @@ function BoxPendingInvites({
     const handleReject = async (groupId) => {
         try {
             await API.rejectInvite(groupId);
+            setPendingInvites(prev => prev.filter(i => i.group_id !== groupId));
             onClose();
         } catch (err) {
             console.error("Errore nel rifiutare l'invito:", err);
