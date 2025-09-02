@@ -26,6 +26,23 @@ function ChatsList(props) {
     const [currentGroupId, setCurrentGroupId] = useState(null);
 
 
+    const refreshGroups = async () => {
+        if (view !== 'group' || !props.userId) return;
+        try {
+            const response = await API.listUserGroups();
+            if (response.type === "UserGroups") {
+                const groups = response.groups.map(g => ({
+                    id: Number(g.group_id),
+                    username: g.group_name,
+                    owner_id: Number(g.owner_id),
+                }));
+                setChats(groups);
+            }
+        } catch (e) {
+            console.error('Errore refresh groups:', e);
+        }
+    };
+
 
     const handleCreateGroup = async () => {
         if (!groupName.trim()) {
@@ -55,7 +72,7 @@ function ChatsList(props) {
             setBoxCreateGroupVisible(false);
 
             if (view === 'group') {
-                const response = await API.listAllUserGroups();
+                const response = await API.listUserGroups();
                 if (response.type === "UserGroups") {
                     const groups = response.groups.map((g) => ({
                         id: g.group_id,
@@ -106,8 +123,7 @@ function ChatsList(props) {
             const response = await API.leaveGroup(groupId);
 
             // Rimuove il gruppo lasciato dalla lista delle chat
-            setChats(prev => prev.filter(group => group.id !== groupId));
-
+            setChats(prev => prev.filter(group => Number(group.id) !== Number(groupId)));
         } catch (error) {
             console.error("Cannot leave the group", error);
         }
@@ -116,50 +132,91 @@ function ChatsList(props) {
     const handleDeleteGroup = async (groupId) => {
         try {
             const response = await API.deleteGroup(groupId);
-            setChats(prev => prev.filter(group => group.id !== groupId));
+            setChats(prev => prev.filter(group => Number(group.id) !== Number(groupId)));
         } catch (error) {
             console.error("Cannot delete the group", error);
         }
     };
 
     useEffect(() => {
+        // SOLO per caricare la lista utenti quando cambia l'utente loggato
         const loadUsers = async () => {
             if (!props.userId) return;
-
             const response = await API.listAllUsersExcept(props.userId);
             if (response.type === "AllUsers") {
-                const users = response.users.map(([id, username]) => ({
-                    id,
-                    username
-                }));
+                const users = response.users.map(([id, username]) => ({ id, username }));
                 setUsers(users);
             } else {
-                console.error("Risposta inattesa:", response);
                 setUsers([]);
             }
-        }
-
+        };
         loadUsers();
-        // eventi push
+    }, [props.userId]);
+
+
+    useEffect(() => {
         const offs = [];
+
+        // Arriva un invito
         offs.push(API.on("InviteReceived", (evt) => {
-            // aggiorna i pending invites “in tempo reale”
             setPendingInvites((prev) => {
-                const exists = prev.some(i => i.group_id === evt.group_id);
+                const exists = prev.some(i => Number(i.group_id) === Number(evt.group_id));
                 return exists ? prev : [{ group_id: evt.group_id, group_name: evt.group_name }, ...prev];
             });
         }));
-        offs.push(API.on("UserRemovedFromGroup", (evt) => {
-            // togli il gruppo dalla lista
-            setChats((prev) => prev.filter(g => Number(g.id) !== Number(evt.group_id)));
-            // se stavi guardando i membri, chiudi il box
+
+        // Invito revocato o gruppo eliminato -> togli l'invito "zombie"
+        offs.push(API.on("GroupDeleted", (evt) => {
+            setChats(prev => prev.filter(g => Number(g.id) !== Number(evt.group_id)));
+            setPendingInvites(prev => prev.filter(i => Number(i.group_id) !== Number(evt.group_id)));
             setBoxGroupMemberVisible(false);
         }));
-        offs.push(API.on("GroupDeleted", (evt) => {
-            setChats((prev) => prev.filter(g => Number(g.id) !== Number(evt.group_id)));
+
+        // Sei stato rimosso da un gruppo
+        offs.push(API.on("UserRemovedFromGroup", async (evt) => {
+            // se il server specifica chi è stato rimosso
+            if (evt.user_id != null) {
+                if (Number(evt.user_id) !== Number(props.userId)) return; // non sei tu → non toccare la lista
+                setChats(prev => prev.filter(g => Number(g.id) !== Number(evt.group_id)));
+                setBoxGroupMemberVisible(false);
+                return;
+            }
+            // fallback: controlla se sei ancora membro
+            try {
+                const r = await API.listUserGroups();
+                const stillMember = r?.type === "UserGroups" &&
+                    r.groups?.some(g => Number(g.group_id) === Number(evt.group_id));
+                if (!stillMember) {
+                    setChats(prev => prev.filter(g => Number(g.id) !== Number(evt.group_id)));
+                    setBoxGroupMemberVisible(false);
+                }
+            } catch { /* ignora */ }
         }));
+
+        // Hai accettato (o sei stato aggiunto) -> aggiungi il gruppo alla lista
+        offs.push(API.on("UserAddedToGroup", (evt) => {
+            // evt: { group_id, group_name, owner_id? }
+            setChats(prev => {
+                const exists = prev.some(g => Number(g.id) === Number(evt.group_id));
+                if (exists) return prev;
+                return [...prev, {
+                    id: evt.group_id,
+                    username: evt.group_name,
+                    owner_id: evt.owner_id
+                }];
+            });
+            // rimuovi anche l’invito corrispondente
+            setPendingInvites(prev => prev.filter(i => Number(i.group_id) !== Number(evt.group_id)));
+        }));
+
+        // (se il server emette un evento esplicito quando rifiuti)
+        offs.push(API.on("InviteRejected", (evt) => {
+            setPendingInvites(prev => prev.filter(i => Number(i.group_id) !== Number(evt.group_id)));
+        }));
+
         return () => offs.forEach(off => off());
-    }, [props.userId, chats])
+    }, [props.userId]); // ← niente 'chats'
+
 
     useEffect(() => {
         const loadChats = async () => {
@@ -169,21 +226,7 @@ function ChatsList(props) {
                 if (view === 'user') {
                     setChats(users);
                 } else {
-                    // Carica i gruppi associati all'utente loggato
-                    const response = await API.listUserGroups();
-                    console.log(response);
-                    if (response.type === "UserGroups") {
-                        // response.groups è un array di gruppi, esempio: [{id, name, ...}, ...]
-                        const groups = response.groups.map((g) => ({
-                            id: g.group_id,
-                            username: g.group_name,  // usa "username" per mantenere la struttura, anche se è il nome del gruppo
-                            owner_id: g.owner_id,
-                        }));
-                        setChats(groups);
-                    } else {
-                        console.error("Risposta inattesa:", response);
-                        setChats([]);
-                    }
+                    await refreshGroups();
                 }
             } catch (err) {
                 console.error('Errore chiamata API:', err);
@@ -247,6 +290,8 @@ function ChatsList(props) {
 
             {boxPendingInvitesVisible && (
                 <BoxPendingInvites
+                    view={view}
+                    setChats={setChats}
                     onClose={() => setBoxPendingInvitesVisible(false)}
                     pendingInvites={pendingInvites}
                     setPendingInvites={setPendingInvites}
@@ -314,7 +359,7 @@ function ChatRow({ userId, chat, view, loadGroupMembers, setBoxGroupMemberVisibl
             {view === 'group' && (
                 <td className={styles.actionCell}>
                     <i className={`bi bi-people ${styles.iconAction}`} title="View info" onClick={() => { loadGroupMembers(chat); setBoxGroupMemberVisible(true) }}></i>
-                    <i className={`bi bi-box-arrow-right ${styles.iconAction}`} title="Leave group" onClick={() => handleLeaveGroup(chat.id)}></i>
+                    <i className={`bi bi-box-arrow-right ${styles.iconAction}`} title="Leave group" onClick={() => handleLeaveGroup(Number(chat.id))}></i>
                     {parseInt(userId) === parseInt(chat.owner_id) && <i className={`bi bi-trash3-fill ${styles.iconAction}`} title="Delete group" onClick={() => handleDeleteGroup(chat.id)}></i>}
                 </td>
             )}
@@ -384,6 +429,8 @@ function BoxCreateGroup({
 }
 
 function BoxPendingInvites({
+    view,
+    setChats,
     pendingInvites,
     setPendingInvites,
     feedbackMessage,
@@ -393,12 +440,33 @@ function BoxPendingInvites({
     const handleAccept = async (groupId) => {
         try {
             await API.joinGroup(groupId);
-            setPendingInvites(prev => prev.filter(i => i.group_id !== groupId));
-            onClose(); // chiude il box
+
+            // Rimuovi l’invito dalla lista locale
+            setPendingInvites(prev => prev.filter(i => Number(i.group_id) !== Number(groupId)));
+
+            // Aggiornamento ottimistico della lista gruppi se stai guardando "group"
+            if (view === 'group') {
+                const inv = pendingInvites.find(i => Number(i.group_id) === Number(groupId));
+                if (inv) {
+                    setChats(prev => {
+                        const exists = prev.some(g => Number(g.id) === Number(groupId));
+                        return exists ? prev : [...prev, { id: groupId, username: inv.group_name }];
+                    });
+                }
+            }
+
+            onClose();
         } catch (err) {
             console.error("Errore nell'accettare l'invito:", err);
+            // se è un gruppo inesistente o invito non valido, rimuovi l’invito “zombie”
+            const msg = String(err?.message || "");
+            if (msg.includes("not exist") || msg.includes("invalid") || msg.includes("deleted")) {
+                setPendingInvites(prev => prev.filter(i => Number(i.group_id) !== Number(groupId)));
+            }
+            onClose();
         }
     };
+
 
     const handleReject = async (groupId) => {
         try {
@@ -407,6 +475,11 @@ function BoxPendingInvites({
             onClose();
         } catch (err) {
             console.error("Errore nel rifiutare l'invito:", err);
+            const msg = String(err?.message || "");
+            if (msg.includes("not exist") || msg.includes("invalid") || msg.includes("deleted")) {
+                setPendingInvites(prev => prev.filter(i => Number(i.group_id) !== Number(groupId)));
+            }
+            onClose();
         }
     };
 
@@ -458,6 +531,7 @@ function BoxGroupMembers({ userId, onClose, groupMembers, setGroupMembers, isOwn
         try {
             const response = await API.removeMember(currentGroupId, id_to_be_kicked);
             setGroupMembers(prev => prev.filter(([id]) => id !== id_to_be_kicked));
+            onClose();
         } catch (error) {
             console.error("Impossible to remove the user");
         }

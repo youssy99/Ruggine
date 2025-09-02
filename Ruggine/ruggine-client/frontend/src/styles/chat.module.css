@@ -5,8 +5,10 @@
   min-height: 100vh;
   box-sizing: border-box;
   padding: 0 10px;
-  padding-top: 60px; /* spazio per l'header fisso */
-  padding-bottom: 80px; /* spazio per la barra input */
+  padding-top: 60px;
+  /* spazio per l'header fisso */
+  padding-bottom: 80px;
+  /* spazio per la barra input */
   position: relative;
 }
 
@@ -83,9 +85,9 @@
   border-radius: 10px;
   padding: 8px 12px;
   display: flex;
-  align-items: center;  
+  align-items: center;
   gap: 8px;
-  box-shadow: 0 -2px 5px rgba(0,0,0,0.1);
+  box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.1);
   z-index: 1000;
 }
 
@@ -102,4 +104,51 @@
   cursor: pointer;
   color: #2C6E49;
   font-size: 1.2rem;
+}
+
+/* assicurati che overlay copra e che il testo sia visibile */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.overlayCard {
+  background: #fff;
+  padding: 16px 20px;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+  /* forza un colore e una dimensione, nel caso il parent setti font-size:0 o color:transparent */
+  color: #111;
+  font-size: 16px;
+}
+
+.overlayTitle {
+  margin: 0;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.backLink {
+  /* opzionale: rendi il link visibile e coerente */
+  color: #0d6efd;
+  text-decoration: none;
+}
+
+.backLink:hover {
+  text-decoration: underline;
+}
+
+.disabledInputBar {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+.containerRelative {
+  position: relative;
 }

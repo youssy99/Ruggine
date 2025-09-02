@@ -52,6 +52,10 @@ function Chat(props) {
     const messagesEndRef = useRef(null);  // 1. ref per lo scroll
     const recipientUsername = location.state?.username || "Sconosciuto";
 
+    const [isKicked, setIsKicked] = useState(false);
+    const [kickReason, setKickReason] = useState(""); // es. "Sei stato rimosso dal gruppo" / "Il gruppo è stato eliminato"
+
+
     const isGroup = useMatch("/groups/:groupId") !== null;
     const isUser = useMatch("/chats/:recipientId") !== null;
     const { groupId, recipientId } = useParams();
@@ -59,22 +63,31 @@ function Chat(props) {
 
     useEffect(() => {
         const loadMessages = async () => {
-            const response = await API.getMessages({
-                group_id: isGroup ? parseInt(chatId) : null,
-                recipient_id: isGroup ? null : parseInt(chatId),
-                before: null,
-                before_id: null,
-                limit: 50,
-            });
-            if (response.type === "MessageHistory") {
-                const sortedMessages = response.messages.sort(
-                    (a, b) => new Date(a.timestamp) - new Date(b.timestamp)
-                );
-                setMessages(sortedMessages);
+            try {
+                const response = await API.getMessages({
+                    group_id: isGroup ? parseInt(chatId) : null,
+                    recipient_id: isGroup ? null : parseInt(chatId),
+                    before: null,
+                    before_id: null,
+                    limit: 50,
+                });
+                if (response.type === "MessageHistory") {
+                    const sorted = response.messages.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+                    setMessages(sorted);
+                }
+            } catch (err) {
+                const msg = String(err?.message || "").toLowerCase();
+                if (isGroup && (msg.includes("not a member") || msg.includes("forbidden") || msg.includes("deleted"))) {
+                    setIsKicked(true);
+                    setKickReason(msg.includes("deleted") ? "Questo gruppo è stato eliminato." : "Non fai più parte del gruppo.");
+                } else {
+                    console.error("Errore getMessages:", err);
+                }
             }
         };
         loadMessages();
     }, [isGroup, chatId]);
+
 
     useEffect(() => {
         const off = API.on("NewMessage", (evt) => {
@@ -109,6 +122,40 @@ function Chat(props) {
         };
     }, [isGroup, chatId, props.userId]);
 
+    useEffect(() => {
+        const offRemoved = API.on("UserRemovedFromGroup", async (evt) => {
+            if (!isGroup) return;
+            if (Number(evt.group_id) !== Number(chatId)) return;
+
+            // se c'è user_id e NON sei tu -> ignora
+            if (evt.user_id != null && Number(evt.user_id) !== Number(props.userId)) return;
+
+            // fallback robusto: verifica se sei ancora membro
+            try {
+                const r = await API.listUserGroups();
+                const stillMember = r?.type === "UserGroups" &&
+                    r.groups?.some(g => Number(g.group_id) === Number(chatId));
+                if (!stillMember) {
+                    setIsKicked(true);
+                    setKickReason("Sei stato rimosso dal gruppo.");
+                }
+            } catch {
+                setIsKicked(true);
+                setKickReason("Non fai più parte del gruppo.");
+            }
+        });
+
+        const offDeleted = API.on("GroupDeleted", (evt) => {
+            if (isGroup && Number(evt.group_id) === Number(chatId)) {
+                setIsKicked(true);
+                setKickReason("Questo gruppo è stato eliminato.");
+            }
+        });
+
+        return () => { offRemoved(); offDeleted(); };
+    }, [isGroup, chatId, props.userId]);
+
+
 
     // 2. Effettua lo scroll verso il basso ogni volta che cambia messages
     useEffect(() => {
@@ -129,6 +176,12 @@ function Chat(props) {
 
     const handleSubmit = async () => {
         if (text.trim() === "") return;
+
+        // guardia locale
+        if (isGroup && isKicked) {
+            // opzionale: feedback visivo (toast) oltre all’overlay
+            return;
+        }
 
         const incomingMessage = {
             group_id: isGroup ? parseInt(chatId) : null,
@@ -151,11 +204,18 @@ function Chat(props) {
             setText("");
         } catch (err) {
             console.error("Errore invio messaggio:", err);
+            const msg = String(err?.message || "").toLowerCase();
+            // se il server dice che non sei membro o il gruppo non esiste più, segna kicked e mostra motivo
+            if (isGroup && (msg.includes("not a member") || msg.includes("forbidden") || msg.includes("deleted"))) {
+                setIsKicked(true);
+                setKickReason(msg.includes("deleted") ? "Questo gruppo è stato eliminato." : "Non fai più parte del gruppo.");
+            }
         }
     };
 
+
     return (
-        <div className={styles.container}>
+        <div className={`${styles.container} ${styles.containerRelative}`}>
             {/* HEADER FISSO */}
             <div className={styles.header}>
                 <Link to={isGroup ? "/groups" : "/chats"}>
@@ -163,6 +223,20 @@ function Chat(props) {
                 </Link>
                 <h2 className={styles.headerTitle}>{recipientUsername}</h2>
             </div>
+
+            {/* OVERLAY quando rimosso */}
+            {isGroup && isKicked && (
+                <div className={styles.overlay}>
+                    <div className={styles.overlayCard}>
+                        <p className={styles.overlayTitle}>You have been kicked</p>
+                        <div style={{ marginTop: 8 }}>
+                            <Link to="/groups" className={styles.backLink}>
+                                Go back
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* LISTA MESSAGGI */}
             <ul className={styles.messageList}>
@@ -194,8 +268,11 @@ function Chat(props) {
                     onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
                     placeholder="Scrivi un messaggio..."
                     className={styles.inputField}
+                    disabled={isGroup && isKicked}
                 />
-                <i className={`bi bi-send ${styles.sendIcon}`} onClick={handleSubmit}></i>
+                <i className={`bi bi-send ${styles.sendIcon}`}
+                    onClick={!isKicked ? handleSubmit : undefined} // <- non cliccabile se kicked
+                    aria-disabled={isGroup && isKicked}></i>
             </div>
         </div>
     );
