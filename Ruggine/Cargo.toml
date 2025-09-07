@@ -2,6 +2,6 @@
 resolver = "2"
 members = [
     "ruggine-server",
-    "ruggine-client"
-, "ruggine-models",
-"ruggine-client/src-tauri"]
+    "ruggine-models",
+    "ruggine-client/src-tauri"
+]
