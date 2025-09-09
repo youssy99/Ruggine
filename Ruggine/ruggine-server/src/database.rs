@@ -386,29 +386,6 @@ where
 }
 
 
-/*da cancellare
-// Crea la tabella inviti (da eseguire in fase di setup DB)
-pub async fn create_inviti_table(pool: &SqlitePool) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        r#"
-        CREATE TABLE IF NOT EXISTS inviti (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            id_utente_invitante INTEGER NOT NULL,
-            id_utente_invitato INTEGER NOT NULL,
-            id_gruppo INTEGER NOT NULL,
-            accettato BOOLEAN NOT NULL DEFAULT 0,
-            FOREIGN KEY (id_utente_invitante) REFERENCES utenti(id) ON DELETE CASCADE,
-            FOREIGN KEY (id_utente_invitato) REFERENCES utenti(id) ON DELETE CASCADE,
-            FOREIGN KEY (id_gruppo) REFERENCES gruppi(id) ON DELETE CASCADE
-        )
-        "#
-    )
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-*/
-
 pub async fn inserisci_invito<'a, E>(
     conn: E,
     id_utente_invitante: i64,
