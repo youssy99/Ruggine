@@ -77,50 +77,6 @@ where
     Ok(count > 0)
 }
 
-/*da cancellare
-/// Inizializza il database e crea le tabelle se non esistono
-pub async fn init_db(pool: &SqlitePool) -> Result<(), sqlx::Error> {
-    // utenti
-    sqlx::query(
-        "CREATE TABLE IF NOT EXISTS utenti (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            password TEXT NOT NULL
-        )",
-    )
-    .execute(pool)
-    .await?;
-
-   
-
-    // gruppi
-    sqlx::query(
-        "CREATE TABLE IF NOT EXISTS gruppi (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nome TEXT NOT NULL,
-            creatore_id INTEGER NOT NULL,
-            FOREIGN KEY(creatore_id) REFERENCES utenti(id) ON DELETE CASCADE
-        )",
-    )
-    .execute(pool)
-    .await?;
-
-    // utenti_gruppi
-    sqlx::query(
-        "CREATE TABLE IF NOT EXISTS utenti_gruppi (
-            utente_id INTEGER NOT NULL,
-            gruppo_id INTEGER NOT NULL,
-            FOREIGN KEY(utente_id) REFERENCES utenti(id) ON DELETE CASCADE,
-            FOREIGN KEY(gruppo_id) REFERENCES gruppi(id) ON DELETE CASCADE,
-            PRIMARY KEY(utente_id, gruppo_id)
-        )",
-    )
-    .execute(pool)
-    .await?;
-
-    Ok(())
-}
-*/
 
 pub async fn group_exists<'a, E>(
     conn: E,

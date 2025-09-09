@@ -15,6 +15,7 @@ function LoginForm(props) {
     const [state, formAction, isPending] = useActionState(loginFunction, { username: '', password: '' });
     const location = useLocation();
 
+
     // Funzione chiamata quando il form viene inviato
     async function loginFunction(prevState, formData) {
         const credentials = {
@@ -29,15 +30,17 @@ function LoginForm(props) {
             } else {
                 const confirm = formData.get('confirm');
                 if (credentials.password !== confirm) {
-                    props.setMessage?.({msg: 'Error while trying to signup.', type: 'danger' });
+                    props.setMessage?.({msg: 'Passwords must match', type: 'danger' });
                     return { error: 'Passwords must match' };
                 }
                 await props.handleSignUp(credentials);
                 return { success: true };
             }
         } catch (error) {
-            props.setMessage?.({ msg: 'Error while trying to login.', type: 'danger' });    // questo va a settare un "alert" rosso
-            return { error: 'Login failed. Check your credentials.' };  // questa stringa invece sarà presente all'interno del box del login
+            // Questo catch non dovrebbe mai essere eseguito perché handleLogin e handleSignUp
+            // gestiscono già gli errori e impostano il message
+            console.error("Unexpected error in loginFunction:", error);
+            return { error: 'An unexpected error occurred' };
         }
     }
 
@@ -45,6 +48,41 @@ function LoginForm(props) {
         <>
             {/* Se la richiesta è in corso (login in attesa), mostro un messaggio all’utente */}
             {isPending && <Alert variant="warning">Please, wait for the server's response...</Alert>}
+
+            {props.message && props.message.msg && (
+                <div 
+                    className="mb-3 p-3 rounded"
+                    style={{
+                        backgroundColor: props.message.type === 'danger' ? '#dc3545' : '#17a2b8',
+                        color: 'white',
+                        border: 'none',
+                        fontSize: '16px',
+                        fontWeight: 'bold',
+                        textAlign: 'center',
+                        position: 'relative',
+                        boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                    }}
+                >
+                    {props.message.msg}
+                    <button 
+                        type="button" 
+                        onClick={() => props.setMessage?.('')}
+                        style={{
+                            position: 'absolute',
+                            top: '8px',
+                            right: '12px',
+                            background: 'none',
+                            border: 'none',
+                            color: 'white',
+                            fontSize: '20px',
+                            cursor: 'pointer',
+                            fontWeight: 'bold'
+                        }}
+                    >
+                        ×
+                    </button>
+                </div>
+            )}
 
             <Row className="justify-content-center">
                 <Col md={6}>
@@ -69,7 +107,7 @@ function LoginForm(props) {
                             </Form.Group>}
 
                             {/* Se c’è un errore di login, mostro il messaggio in rosso */}
-                            {state.error && <p className="text-danger">{state.error}</p>}
+                            {/*{state.error && <p className="text-danger">{state.error}</p>}*/}
 
                             {/* Sezione dei bottoni */}
                             <div className={style.buttonRow}>

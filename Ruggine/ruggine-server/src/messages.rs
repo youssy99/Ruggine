@@ -1,6 +1,5 @@
 use crate::database;
 use crate::server::Users;
-use log::info;
 use ruggine_models::{
     GetMessagesRequest, IncomingMessage, OutgoingMessage, PersistentMessage, ServerResponse,
 };
@@ -79,15 +78,12 @@ pub fn validate_get_messages_request(req: &GetMessagesRequest) -> Result<(), Str
 
 pub async fn handle_chat_message(
     message: &IncomingMessage,
-    addr: SocketAddr,
+    _addr: SocketAddr,
     db: SqlitePool,
     users: Users,
     id_utente: i64,
 ) -> Result<(), String> {
-    info!(
-        "[messages] Gestione messaggio chat da {}: {:?}",
-        addr, message
-    );
+
     let users_map = users.read().await;
     let sender_info = match users_map.get(&id_utente) {
         Some((info, _tx)) => info,
@@ -138,12 +134,10 @@ pub async fn handle_chat_message(
 
     let message_id = match database::save_message(&mut *tx, &persistent).await {
         Ok(id) => {
-            info!("[messages] Messaggio salvato con ID: {}", id);
             id
         }
         Err(e) => {
             let _ = tx.rollback().await;
-            info!("[messages] Errore salvataggio messaggio: {}", e);
             return Err(format!("500|Errore salvataggio messaggio: {}", e));
         }
     };
@@ -162,7 +156,7 @@ pub async fn handle_chat_message(
         sender_id: sender_info.id_utente,
         sender_name: sender_info.username.clone(),
         content: message.content.clone(),
-        recipient_id: target_id, // 0 se non è un messaggio privato
+        recipient_id: target_id, 
         timestamp: message.timestamp.clone(),
     };
     let server_response = ServerResponse::NewMessage { message: outgoing };
@@ -173,17 +167,10 @@ pub async fn handle_chat_message(
         // Invia al destinatario
         if let Some((_info, tx)) = users_map.get(&recipient_id) {
             let _ = tx.send(WsMessage::Text(response_json.clone()));
-            println!("Messaggio inoltrato a {}: {}", recipient_id, response_json);
-        } else {
-            info!("Destinatario {} non connesso", recipient_id);
         }
         // Invia anche al mittente
         if let Some((_info, tx)) = users_map.get(&sender_info.id_utente) {
             let _ = tx.send(WsMessage::Text(response_json.clone()));
-            println!(
-                "Messaggio inoltrato anche al mittente {}: {}",
-                sender_info.id_utente, response_json
-            );
         }
     }
     // Messaggio di gruppo
@@ -191,7 +178,6 @@ pub async fn handle_chat_message(
         let member_ids = match crate::database::get_group_member_ids(&db, group_id).await {
             Ok(ids) => ids,
             Err(e) => {
-                info!("Errore nel recupero membri gruppo {}: {}", group_id, e);
                 return Err(format!("500|Errore nel recupero membri gruppo: {}", e));
             }
         };

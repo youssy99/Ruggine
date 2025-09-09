@@ -4,7 +4,6 @@ use sqlx::SqlitePool;
 use crate::server::Users;
 use tokio_tungstenite::tungstenite::protocol::Message as WsMessage;
 use rand::prelude::SliceRandom;
-use log::info;
 
 pub async fn handle_create_group(
     group_name: &str,
@@ -13,7 +12,6 @@ pub async fn handle_create_group(
 ) -> ServerResponse {
     match crea_gruppo(&pool, group_name, user_id).await {
         Ok(group_id) => {
-            info!("Gruppo '{}' creato da user_id {} con ID {}", group_name, user_id, group_id);
             ServerResponse::GroupCreated { group_id }
         }
         Err(e) => ServerResponse::Error {
@@ -87,22 +85,12 @@ pub async fn handle_delete_group(
 
             let notification_json = serde_json::to_string(&notification_to_members).unwrap();
             let users_read = users.read().await;
-            let mut notified_count = 0;
 
             for (member_id, _member_name) in group_members {
                 if let Some((_info, tx)) = users_read.get(&member_id) {
-                    if let Err(e) = tx.send(WsMessage::Text(notification_json.clone())) {
-                        eprintln!("Errore invio notifica cancellazione a {}: {}", member_id, e);
-                    } else {
-                        notified_count += 1;
-                        println!("Notifica cancellazione inviata a {}: {}", member_id, notification_json);
-                    }
-                } else {
-                    println!("Membro {} non connesso, impossibile inviare notifica cancellazione", member_id);
+                    let _ = tx.send(WsMessage::Text(notification_json.clone()));
                 }
             }
-
-            println!("Notifiche di cancellazione inviate a {} membri connessi del gruppo {}", notified_count, group_name);
 
             Ok(())
         }
@@ -195,13 +183,7 @@ pub async fn handle_remove_member(
             let notification_json = serde_json::to_string(&notification_to_removed_user).unwrap();
             let users_read = users.read().await;
             if let Some((_info, tx)) = users_read.get(&user_id) {
-                if let Err(e) = tx.send(WsMessage::Text(notification_json.clone())) {
-                    eprintln!("Errore invio notifica rimozione a {}: {}", user_id, e);
-                } else {
-                    println!("Notifica rimozione inviata a {}: {}", user_id, notification_json);
-                }
-            } else {
-                println!("Utente rimosso {} non connesso, impossibile inviare notifica", user_id);
+                let _ = tx.send(WsMessage::Text(notification_json.clone()));
             }
 
             Ok(response)
@@ -230,7 +212,6 @@ pub async fn handle_group_message(
                     error: "Il nome utente da invitare non può essere vuoto".to_string(),
                 };
             }
-            info!("[groups] Invito utente '{}' al gruppo '{}'", username, group_id);
 
             // Inizia transazione per garantire atomicità
             let mut tx = match pool.begin().await {

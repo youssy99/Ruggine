@@ -76,7 +76,7 @@ pub enum ServerResponse {
     InviteRejected { group_id: i64, group_name: String, message: String },
     AllUsers { users: Vec<(i64, String)> }, //tranne l'utente stesso
     LogoutResponse { message: String },
-    /// Notifica che il proprietario del gruppo è cambiato
+    /// Notifica che il proprietario del gruppo è cambiato ai membri connessi
     GroupOwnerChanged {
         group_info: UserGroupInfo,
         message: String,

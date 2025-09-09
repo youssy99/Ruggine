@@ -1,8 +1,7 @@
 import { useEffect, useState, useRef } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { Link } from "react-router";
 import { useParams } from "react-router";
-import { useMatch } from "react-router";
 import API from "../API/API.js";
 import styles from "../styles/chat.module.css";
 
@@ -47,17 +46,15 @@ function sameChannel(msg, { isGroup, chatId, currentUserId }) {
 
 function Chat(props) {
     const location = useLocation();
+    const navigate = useNavigate();
     const [messages, setMessages] = useState([]);
     const [text, setText] = useState("");
     const messagesEndRef = useRef(null);  // 1. ref per lo scroll
     const recipientUsername = location.state?.username || "Sconosciuto";
 
     const [isKicked, setIsKicked] = useState(false);
-    const [kickReason, setKickReason] = useState(""); // es. "Sei stato rimosso dal gruppo" / "Il gruppo è stato eliminato"
 
-
-    const isGroup = useMatch("/groups/:groupId") !== null;
-    const isUser = useMatch("/chats/:recipientId") !== null;
+    const isGroup = location.pathname.startsWith("/groups/");
     const { groupId, recipientId } = useParams();
     const chatId = isGroup ? groupId : recipientId;
 
@@ -76,13 +73,7 @@ function Chat(props) {
                     setMessages(sorted);
                 }
             } catch (err) {
-                const msg = String(err?.message || "").toLowerCase();
-                if (isGroup && (msg.includes("not a member") || msg.includes("forbidden") || msg.includes("deleted"))) {
-                    setIsKicked(true);
-                    setKickReason(msg.includes("deleted") ? "Questo gruppo è stato eliminato." : "Non fai più parte del gruppo.");
-                } else {
-                    console.error("Errore getMessages:", err);
-                }
+                console.error("Errore getMessages:", err);
             }
         };
         loadMessages();
@@ -114,11 +105,8 @@ function Chat(props) {
             });
         });
 
-        const offErr = API.on("Error", (e) => console.warn("WS Error:", e));
-
         return () => {
             off();
-            offErr();
         };
     }, [isGroup, chatId, props.userId]);
 
@@ -127,28 +115,21 @@ function Chat(props) {
             if (!isGroup) return;
             if (Number(evt.group_id) !== Number(chatId)) return;
 
-            // se c'è user_id e NON sei tu -> ignora
-            if (evt.user_id != null && Number(evt.user_id) !== Number(props.userId)) return;
-
-            // fallback robusto: verifica se sei ancora membro
             try {
                 const r = await API.listUserGroups();
                 const stillMember = r?.type === "UserGroups" &&
                     r.groups?.some(g => Number(g.group_id) === Number(chatId));
                 if (!stillMember) {
                     setIsKicked(true);
-                    setKickReason("Sei stato rimosso dal gruppo.");
                 }
-            } catch {
-                setIsKicked(true);
-                setKickReason("Non fai più parte del gruppo.");
+            } catch (err) {
+                console.error("Errore rimozione dal gruppo:", err);
             }
         });
 
         const offDeleted = API.on("GroupDeleted", (evt) => {
             if (isGroup && Number(evt.group_id) === Number(chatId)) {
                 setIsKicked(true);
-                setKickReason("Questo gruppo è stato eliminato.");
             }
         });
 
@@ -204,12 +185,6 @@ function Chat(props) {
             setText("");
         } catch (err) {
             console.error("Errore invio messaggio:", err);
-            const msg = String(err?.message || "").toLowerCase();
-            // se il server dice che non sei membro o il gruppo non esiste più, segna kicked e mostra motivo
-            if (isGroup && (msg.includes("not a member") || msg.includes("forbidden") || msg.includes("deleted"))) {
-                setIsKicked(true);
-                setKickReason(msg.includes("deleted") ? "Questo gruppo è stato eliminato." : "Non fai più parte del gruppo.");
-            }
         }
     };
 
@@ -218,9 +193,12 @@ function Chat(props) {
         <div className={`${styles.container} ${styles.containerRelative}`}>
             {/* HEADER FISSO */}
             <div className={styles.header}>
-                <Link to={isGroup ? "/groups" : "/chats"}>
+                <button 
+                    onClick={() => navigate(isGroup ? "/groups" : "/chats")}
+                    className={styles.backButton}
+                >
                     <i className={`bi bi-arrow-left-circle ${styles.backIcon}`}></i>
-                </Link>
+                </button>
                 <h2 className={styles.headerTitle}>{recipientUsername}</h2>
             </div>
 

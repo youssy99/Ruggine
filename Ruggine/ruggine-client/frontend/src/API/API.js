@@ -31,9 +31,9 @@ const API = {
     return resp;
   },
 
-  listAllUsersExcept: async (userId) => {
+  listAllUsersExcept: async () => {
     const resp = await ws.request(
-      { type: "RequestAllUsers", user_id: userId }, // il server ignora user_id, ma lo lasciamo
+      { type: "RequestAllUsers" },
       { expect: (m) => m?.type === "AllUsers" || m?.type === "Error" }
     );
     if (resp.type === "Error") throw new Error(resp.error);
@@ -77,7 +77,7 @@ const API = {
   leaveGroup: async (groupId) => {
     const resp = await ws.request(
       { type: "LeaveGroup", group_id: groupId },
-      { expect: (m) => m?.type === "LeftGroup" || m?.type === "Error" } // metti il vostro tipo reale
+      { expect: (m) => m?.type === "GroupLeft" || m?.type === "Error" }
     );
     if (resp.type === "Error") throw new Error(resp.error);
     return resp;

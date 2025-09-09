@@ -63,8 +63,8 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/login" element={<LoginForm handleLogin={handleLogin} setMessage={setMessage} />} />
-      <Route path="/signup" element={<LoginForm handleSignUp={handleSignUp} />} />
+      <Route path="/login" element={<LoginForm handleLogin={handleLogin} setMessage={setMessage} message={message} />} />
+      <Route path="/signup" element={<LoginForm handleSignUp={handleSignUp} setMessage={setMessage} message={message} />} />
       <Route path="/chats" element={<ChatsList userId={user.userId} username={user.username} handleLogout={handleLogout}/>} />
       <Route path="/chats/:recipientId" element={<Chat userId={user.userId} />} />
       <Route path="/groups" element={<ChatsList userId={user.userId} username={user.username} handleLogout={handleLogout}/>} />

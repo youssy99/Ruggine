@@ -1,5 +1,4 @@
 use futures_util::{SinkExt, StreamExt};
-use log::info;
 use serde_json;
 use sqlx::SqlitePool;
 use std::collections::HashMap;
@@ -28,11 +27,11 @@ pub async fn run(addr: &str, db: SqlitePool) {
     let listener = match TcpListener::bind(addr).await {
         Ok(l) => l,
         Err(e) => {
-            log::error!("Impossibile avviare il server su {}: {}", addr, e);
+            println!("ERROR: Impossibile avviare il server su {}: {}", addr, e);
             process::exit(1);
         }
     };
-    info!("Server listening on {}", addr);
+    println!("INFO: Server listening on {}", addr);
 
     loop {
         match listener.accept().await {
@@ -41,7 +40,7 @@ pub async fn run(addr: &str, db: SqlitePool) {
                 tokio::spawn(handle_connection(stream, socket_addr, users, db.clone()));
             }
             Err(e) => {
-                log::error!("Errore nell'accettare una connessione: {}", e);
+                println!("ERROR: Errore nell'accettare una connessione: {}", e);
             }
         }
     }
@@ -52,11 +51,11 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
     let ws_stream = match accept_async(stream).await {
         Ok(ws) => ws,
         Err(e) => {
-            info!("WebSocket handshake failed: {}", e);
+            println!("ERROR: WebSocket handshake failed: {}", e);
             return;
         }
     };
-    info!("New WebSocket connection: {}", addr);
+    println!("INFO: New WebSocket connection: {}", addr);
 
     let (write, mut read) = ws_stream.split();
     let write = Arc::new(Mutex::new(write));
@@ -70,7 +69,7 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
         while let Some(msg) = rx.recv().await {
             let mut w = write_clone.lock().await;
             if let Err(e) = w.send(msg).await {
-                info!("Errore invio su WebSocket: {}", e);
+                println!("ERROR: Errore invio su WebSocket: {}", e);
                 break;
             }
         }
@@ -83,7 +82,7 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                 
                 match serde_json::from_str::<MessageType>(&txt) {
                     Ok(msg_type) => {
-                        println!("Ricevuto messaggio: {:?}", msg_type);
+                        //println!("Ricevuto messaggio: {:?}", msg_type);
 
                         if username.is_none() {
                             match &msg_type {
@@ -98,7 +97,7 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                     }
                                     match registra_utente(&db, u, p).await {
                                         Ok(id) => {
-                                            // Controllo: utente già connesso?
+                                            // Controllo: utente già connesso? non serve perché controllo utente gia registrato
                                             let users_read = users.read().await;
                                             if users_read.values().any(|(info, _)| info.username == *u) {
                                                 send_error(write.clone(), "409|Utente già connesso da un'altra sessione").await;
@@ -108,7 +107,6 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                             id_utente = id;
                                             users.write().await.insert(id_utente, (UserInfo { id_utente, username: u.clone() }, tx.clone()));
                                             username = Some(u.clone());
-                                            info!("Registrazione riuscita per {}", u);
                                             let response = ServerResponse::RegisterResponse { user_id: id_utente, username: u.clone() };
                                             let json = serde_json::to_string(&response).unwrap();
                                             let mut w = write.lock().await;
@@ -148,8 +146,7 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                         Ok(None) => {
                                             send_error(write.clone(), "401|Credenziali errate").await;
                                         }
-                                        Err(e) => {
-                                            info!("Errore login {}: {}", u, e);
+                                        Err(_e) => {
                                             send_error(write.clone(), "500|Errore interno login").await;
                                         }
                                     }
@@ -225,15 +222,13 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                 MessageType::Invite { .. } | MessageType::JoinGroup { .. } => {
                                     if let Some(ref _user) = username {
                                         let response = handle_group_message(&msg_type, &id_utente, db.clone()).await;
-                                        println!("Risposta: {:?}", response);
 
                                         if let MessageType::Invite { username: _invited_username, group_id, .. } = &msg_type {
-                                            if let ServerResponse::InviteSent { group_name, invited_user_id, invited_username } = &response {
+                                            if let ServerResponse::InviteSent { group_name, invited_user_id, invited_username: _ } = &response {
                                                 let users_read = users.read().await;
                                                 let owner_username = match users_read.get(&id_utente) {
                                                     Some((user_info, _)) => user_info.username.clone(),
-                                                        None => {
-                                                        eprintln!("Errore: owner {} non trovato nella mappa utenti connessi", id_utente);
+                                                    None => {
                                                             continue;
                                                         }
                                                     };
@@ -248,16 +243,8 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                                 let response_json = serde_json::to_string(&invite_notification).unwrap();
                                                 let users_read = users.read().await;
                                                 if let Some((_info, tx)) = users_read.get(invited_user_id) {
-                                                    if let Err(e) = tx.send(WsMessage::Text(response_json.clone())) {
-                                                        eprintln!("Errore invio notifica invito a {}: {}", invited_user_id, e);
-                                                    } else {
-                                                        println!("Notifica invito inviata a {} ({}): {}", invited_user_id, invited_username, response_json);
-                                                    }
-                                                } else {
-                                                    println!("Utente invitato {} ({}) non connesso, impossibile inviare notifica", invited_user_id, invited_username);
+                                                    let _ = tx.send(WsMessage::Text(response_json.clone()));
                                                 }
-                                            } else {
-                                                println!("La risposta non è un InviteSent, nessuna notifica inviata.");
                                             }
                                         }
 
@@ -422,7 +409,6 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                                             let mut users_guard = users.write().await;
                                             users_guard.remove(&id_utente);
                                         }
-                                        info!("Logout eseguito per l'utente {}", id_utente);
                                         let response = ServerResponse::LogoutResponse { message: "Logout eseguito con successo.".into() };
                                         let json = serde_json::to_string(&response).unwrap();
                                         let mut w = write.lock().await;
@@ -445,11 +431,11 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
                 send_error(write.clone(), "400|Messaggi binari non supportati").await;
             }
             Ok(Message::Close(_)) => {
-                info!("Connessione chiusa dal client {}", addr);
+                println!("INFO: Connessione chiusa dal client {}", addr);
                 break;
             }
             Err(e) => {
-                info!("Errore lettura messaggio da {}: {}", addr, e);
+                println!("ERROR: Errore lettura messaggio da {}: {}", addr, e);
                 break;
             }
             _ => {}
@@ -459,7 +445,7 @@ async fn handle_connection(stream: tokio::net::TcpStream, addr: SocketAddr, user
     // Rimuovi utente dalla lista quando si disconnette
     if id_utente != 0 {
         users.write().await.remove(&id_utente);
-        info!("Utente {} disconnesso", id_utente);
+        println!("INFO: Utente {} disconnesso", id_utente);
     }
 }
 
