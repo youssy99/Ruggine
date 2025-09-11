@@ -47,8 +47,7 @@ L'applicazione Ruggine offre un'interfaccia utente intuitiva e moderna per la ge
 Avviata l'applicazione, gli utenti accedono alla schermata principale che permette di effettuare il login o la registrazione. 
 Non è possibile accedere alle funzionalità dell'applicazione senza essere autenticati.
 
-<img src="immagini/home.png" alt="Schermata Home" style="width: 100%; max-width: 500px; height: 200px; object-fit: contain; margin: 20px 0;" />
-
+<img src="immagini/home.png" alt="Schermata Home" width="350" height="200" />
 
 ### Autenticazione
 
@@ -56,11 +55,11 @@ L'accesso all'applicazione avviene attraverso un sistema di autenticazione sicur
 
 <div style="display: flex; gap: 20px; margin: 20px 0;">
   <div style="flex: 1;">
-    <img src="immagini/login.png" alt="Schermata di Login" style="width: 100%; max-width: 300px; height: 200px; object-fit: contain;" />
+    <img src="immagini/login.png" alt="Schermata di Login" width="300" height="200" />
     <p><strong>Login:</strong> Gli utenti esistenti possono accedere inserendo username e password. Il sistema valida le credenziali e in caso di esito positivo viene effettuato l'accesso, altrimenti viene mostrato il relativo errore.</p>
   </div>
   <div style="flex: 1;">
-    <img src="immagini/signup.png" alt="Schermata di Registrazione" style="width: 100%; max-width: 300px; height: 200px; object-fit: contain;" />
+    <img src="immagini/signup.png" alt="Schermata di Registrazione" width="300" height="200" />
     <p><strong>Registrazione:</strong> I nuovi utenti possono creare un account inserendo username e password. In caso di esito positivo si viene registrati e viene effettuato l'accesso, altrimenti viene mostrato il relativo errore.</p>
   </div>
 </div>
@@ -69,7 +68,7 @@ L'accesso all'applicazione avviene attraverso un sistema di autenticazione sicur
 
 Gli utenti possono comunicare individualmente con altri utenti registrati attraverso un sistema di chat private.
 
-<img src="immagini/chatUtenti.png" alt="Lista Chat Utenti" style="width: 100%; max-width: 500px; height: 200px; object-fit: contain; margin: 20px 0;" />
+<img src="immagini/chatUtenti.png" alt="Lista Chat Utenti" width="350" height="200" />
 
 <p><strong>Chat Private:</strong> La sezione dedicata alle chat private mostra la lista degli utenti disponibili per la comunicazione diretta. Gli utenti possono selezionare un contatto per iniziare o continuare una conversazione privata. Il tasto per il logout è presente in alto a destra.</p>
 
@@ -77,11 +76,11 @@ Gli utenti possono comunicare individualmente con altri utenti registrati attrav
 
 Il sistema di gruppi permette la creazione e gestione di chat multi-utente con funzionalità avanzate di amministrazione.
 
-<img src="immagini/chatGruppi.png" alt="Lista Gruppi" style="width: 100%; max-width: 500px; height: 200px; object-fit: contain; margin: 20px 0;" />
+<img src="immagini/chatGruppi.png" alt="Lista Gruppi" width="350" height="200" />
 
 <p><strong>Gestione Gruppi:</strong> La schermata dei gruppi mostra tutti i gruppi di cui l'utente fa parte, con indicazione del proprietario e opzioni per la gestione (lista utenti con possibilità di rimozione di un utente se si è proprietari, abbandono gruppo, cancellazione gruppo se si è proprietari). Le operazioni di rimozione utente o cancellazione gruppo avvengono in real-time per i membri connessi, causando la scomparsa automatica del gruppo dalla lista per i membri interessati (l'utente rimosso o tutti i membri del gruppo in caso di cancellazione del gruppo). Quando il proprietario abbandona un gruppo, viene scelto casualmente un nuovo proprietario tra i membri rimanenti e tutti i membri vengono notificati in real-time con ricaricamento automatico della schermata. Se il proprietario abbandona ed era l'ultimo membro, il gruppo viene automaticamente cancellato.</p>
 
-<img src="immagini/creazionegruppo.png" alt="Creazione Gruppo" style="width: 100%; max-width: 500px; height: 200px; object-fit: contain; margin: 20px 0;" />
+<img src="immagini/creazionegruppo.png" alt="Creazione Gruppo" width="350" height="200" />
 
 <p><strong>Creazione Gruppo:</strong> Gli utenti possono creare nuovi gruppi inserendo un nome univoco. Una volta creato, il gruppo appare immediatamente nella lista e l'utente diventa automaticamente il proprietario con i privilegi di amministrazione (eliminazione gruppo e rimozione membri). E' possibile invitare membri solo in fase di creazione.</p>
 
@@ -89,7 +88,7 @@ Il sistema di gruppi permette la creazione e gestione di chat multi-utente con f
 
 Il sistema di inviti permette di accettare o rifiutare inviti ai gruppi attraverso un meccanismo di invito controllato.
 
-<img src="immagini/inviti.png" alt="Gestione Inviti" style="width: 100%; max-width: 500px; height: 200px; object-fit: contain; margin: 20px 0;" />
+<img src="immagini/inviti.png" alt="Gestione Inviti" width="350" height="200" />
 
 <p><strong>Gestione Inviti:</strong> La schermata degli inviti mostra tutti gli inviti ricevuti dall'utente. Ogni invito viene inviato in real-time agli utenti connessi e, se si trovano sulla schermata degli inviti, l'invito appare automaticamente. Gli utenti possono accettare o rifiutare gli inviti con un semplice click.</p>
 
@@ -99,11 +98,11 @@ Le schermate di chat offrono un'esperienza di messaggistica completa con funzion
 
 <div style="display: flex; gap: 20px; margin: 20px 0;">
   <div style="flex: 1;">
-    <img src="immagini/dentroChatUtente.png" alt="Chat Privata" style="width: 100%; max-width: 300px; height: 200px; object-fit: contain;" />
+    <img src="immagini/dentroChatUtente.png" alt="Chat Privata" width="300" height="200" />
     <p><strong>Chat Privata:</strong> L'interfaccia di chat privata permette la comunicazione diretta tra due utenti. Ogni nuovo messaggio viene ricevuto e visualizzato in real-time all'utente destinatario, garantendo una comunicazione immediata.</p>
   </div>
   <div style="flex: 1;">
-    <img src="immagini/dentroChatGruppo.png" alt="Chat di Gruppo" style="width: 100%; max-width: 300px; height: 200px; object-fit: contain;" />
+    <img src="immagini/dentroChatGruppo.png" alt="Chat di Gruppo" width="300" height="200" />
     <p><strong>Chat di Gruppo:</strong> La chat di gruppo permette la comunicazione multi-utente con ricezione real-time per tutti i membri connessi. Se un utente viene rimosso dal gruppo o il gruppo viene cancellato mentre si trova nella chat, appare automaticamente una notifica con l'opzione di tornare alla schermata precedente (lista dei gruppi).</p>
   </div>
 </div>
@@ -112,7 +111,7 @@ Le schermate di chat offrono un'esperienza di messaggistica completa con funzion
 
 I proprietari dei gruppi possono gestire i membri attraverso un'interfaccia dedicata.
 
-<img src="immagini/elencoMembri.png" alt="Elenco Membri" style="width: 100%; max-width: 500px; height: 200px; object-fit: contain; margin: 20px 0;" />
+<img src="immagini/elencoMembri.png" alt="Elenco Membri" width="350" height="200" />
 
 <p><strong>Elenco Membri:</strong> Qualsiasi membro del gruppo può vedere gli altri membri. Il proprietario inoltre ha la possibilità di rimuovere gli altri membri.</p>
 
@@ -524,4 +523,3 @@ Le scelte tecnologiche adottate, in particolare l'utilizzo di Tokio per la gesti
 L'implementazione di pattern architetturali come l'Event-driven architecture e la gestione esplicita degli errori tipizzata in Rust hanno contribuito alla creazione di un sistema affidabile e prevedibile. Le ottimizzazioni applicate, dalla compilazione release con zero-cost abstractions all'utilizzo di connessioni persistenti WebSocket, hanno permesso di ottenere dimensioni eseguibili compatte (4-5 MB per il server, 9-10 MB per il client) mantenendo funzionalità complete.<br>
 Il progetto dimostra come Rust possa essere utilizzato efficacemente per sviluppare applicazioni di rete complesse, sfruttando le sue caratteristiche di memory safety, concurrency safety e performance elevate. L'integrazione con tecnologie web moderne attraverso Tauri apre nuove possibilità per lo sviluppo di applicazioni desktop native multi-piattaforma, combinando la potenza di Rust con la flessibilità di React.<br>
 Ruggine rappresenta quindi un caso di studio valido per l'adozione di Rust in progetti di messaggistica real-time, evidenziando i vantaggi del linguaggio in termini di sicurezza, performance e manutenibilità del codice.
-
