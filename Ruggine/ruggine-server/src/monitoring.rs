@@ -26,11 +26,13 @@ impl CpuMonitor {
         loop {
             interval_timer.tick().await;
             
-            let _ = self.log_cpu_usage().await;
+            if let Err(e) = self.log_cpu_usage() {
+                println!("ERROR: Errore nel logging CPU usage: {}", e);
+            }
         }
     }
 
-    async fn log_cpu_usage(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+    fn log_cpu_usage(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         // Aggiorna le informazioni del sistema
         self.system.refresh_all();
         

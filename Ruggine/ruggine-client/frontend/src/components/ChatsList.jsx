@@ -111,12 +111,12 @@ function ChatsList(props) {
 
     const loadGroupMembers = async (group) => {
         try {
-            const response = await API.listAllGroupMembers(group.id);
+        const response = await API.listAllGroupMembers(group.id);
             if (response.type === "GroupMembers") {
-                setCurrentGroupId(group.id);
-                if (parseInt(group.owner_id) === parseInt(props.userId)) { setIsOwner(true); }
-                else { setIsOwner(false); }
-                setGroupMembers(response.members);
+        setCurrentGroupId(group.id);
+        if (parseInt(group.owner_id) === parseInt(props.userId)) { setIsOwner(true); }
+        else { setIsOwner(false); }
+        setGroupMembers(response.members);
             }
         } catch (err) {
             console.error("Errore caricamento membri gruppo:", err);
@@ -139,7 +139,7 @@ function ChatsList(props) {
         try {
             const response = await API.deleteGroup(groupId);
             if (response.type === "GroupDeleted") {
-                setChats(prev => prev.filter(group => Number(group.id) !== Number(groupId)));
+            setChats(prev => prev.filter(group => Number(group.id) !== Number(groupId)));
             }
         } catch (error) {
             console.error("Cannot delete the group", error);
@@ -439,19 +439,19 @@ function BoxPendingInvites({
     const handleAccept = async (groupId) => {
         try {
             await API.joinGroup(groupId);
-            
+
             // Rimuovi l'invito dalla lista locale, per sicurezza anche se non serve dato che il box verrà chiuso e alla riapertura verrà ricaricato
             setPendingInvites(prev => prev.filter(i => Number(i.group_id) !== Number(groupId)));
-            
+
             // Aggiungi il gruppo alla lista
-            const inv = pendingInvites.find(i => Number(i.group_id) === Number(groupId));
-            if (inv) {
-                setChats(prev => {
-                    const exists = prev.some(g => Number(g.id) === Number(groupId));
+                const inv = pendingInvites.find(i => Number(i.group_id) === Number(groupId));
+                if (inv) {
+                    setChats(prev => {
+                        const exists = prev.some(g => Number(g.id) === Number(groupId));
                     return exists ? prev : [...prev, { id: Number(groupId), username: inv.group_name, owner_id: 0 }];
-                });
+                    });
             }
-            
+
             onClose();
         } catch (err) {
             //invito zombie
