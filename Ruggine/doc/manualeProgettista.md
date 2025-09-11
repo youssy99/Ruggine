@@ -344,52 +344,91 @@ Il metodo `_handleMessage` gestisce le risposte del server in due modi:
 
 #### MessageType (Client → Server)
 
+**Funzionalità:**
+- `RegisterRequest` - registrazione nuovo utente
+- `LoginRequest` - autenticazione utente
+- `LogoutRequest` - logout
+- `Text` - invio messaggio
+- `CreateGroup` - creazione gruppo
+- `Invite` - invio invito
+- `JoinGroup` - accettazione invito
+- `GetMessages` - richiesta storico messaggi
+- `RequestGroupMembers` - lista membri gruppo
+- `RemoveMember` - rimozione membro
+- `DeleteGroup` - cancellazione gruppo
+- `LeaveGroup` - abbandono gruppo
+- `RequestUserGroups` - lista gruppi utente
+- `RequestPendingInvites` - lista inviti pendenti
+- `RejectInvite` - rifiuto invito
+- `RequestAllUsers` - lista utenti
+
 ```rust
 #[serde(tag = "type")]
 pub enum MessageType {
-    RegisterRequest { username: String, password: String } //registrazione nuovo utente,
-    LoginRequest { username: String, password: String } //autenticazione utente,
-    LogoutRequest //logout,
-    Text { message: IncomingMessage } //invio messaggio,
-    CreateGroup { group_name: String } //creazione gruppo,
-    Invite { username: String, group_id: i64 } //invio invito,
-    JoinGroup { group_id: i64 } //accettazione invito,
-    GetMessages { request: GetMessagesRequest } //richiesta storico messaggi,
-    RequestGroupMembers { group_id: i64 } //lista membri gruppo,
-    RemoveMember { group_id: i64, user_id: i64 } //rimozione membro,
-    DeleteGroup { group_id: i64 } //cancellazione gruppo,
-    LeaveGroup { group_id: i64 } //abbandono gruppo,
-    RequestUserGroups //lista gruppi utente,
-    RequestPendingInvites //lista inviti pendenti
-    RejectInvite { group_id: i64 } //rifiuto invito,
-    RequestAllUsers //lista utenti,
+    RegisterRequest { username: String, password: String },
+    LoginRequest { username: String, password: String },
+    LogoutRequest,
+    Text { message: IncomingMessage },
+    CreateGroup { group_name: String },
+    Invite { username: String, group_id: i64 },
+    JoinGroup { group_id: i64 },
+    GetMessages { request: GetMessagesRequest },
+    RequestGroupMembers { group_id: i64 },
+    RemoveMember { group_id: i64, user_id: i64 },
+    DeleteGroup { group_id: i64 },
+    LeaveGroup { group_id: i64 },
+    RequestUserGroups,
+    RequestPendingInvites,
+    RejectInvite { group_id: i64 },
+    RequestAllUsers,
 }
 ```
 
 #### ServerResponse (Server → Client)
 
+**Funzionalità:**
+- `RegisterResponse` - conferma registrazione
+- `LoginResponse` - conferma login
+- `LogoutResponse` - conferma logout
+- `NewMessage` - messaggio real-time
+- `MessageHistory` - storico messaggi
+- `GroupCreated` - conferma creazione gruppo
+- `InviteSent` - conferma invito inviato
+- `InviteReceived` - invito ricevuto real-time
+- `GroupMembers` - lista membri di un gruppo
+- `UserAddedToGroup` - conferma aggiunta a un gruppo
+- `UserRemovedFromGroup` - conferma rimozione da un gruppo (anche real-time a chi è stato rimosso)
+- `GroupDeleted` - conferma gruppo cancellato (anche real-time a tutti i membri connessi)
+- `GroupLeft` - conferma abbandono gruppo
+- `UserGroups` - lista gruppi di un utente
+- `PendingInvites` - lista inviti pendenti
+- `InviteRejected` - conferma rifiuto invito
+- `AllUsers` - lista di tutti gli utenti
+- `GroupOwnerChanged` - cambio proprietario a tutti i membri connessi
+- `Error` - errore
+
 ```rust
 #[serde(tag = "type")]
 pub enum ServerResponse {
-    RegisterResponse { user_id: i64, username: String } //conferma registrazione, 
-    LoginResponse { user_id: i64, username: String } //conferma login,
-    LogoutResponse { message: String } //conferma logout,
-    NewMessage { message: OutgoingMessage } //messaggio real-time,
-    MessageHistory { messages: Vec<OutgoingMessage> } //storico messaggi,
-    GroupCreated { group_id: i64 } //conferma creazione gruppo,
-    InviteSent { invited_user_id: i64, invited_username: String, group_name: String } //conferma invito inviato,
-    InviteReceived { owner_id: i64, owner_username: String, group_id: i64, group_name: String } //invito ricevuto real-time,
-    GroupMembers { group_id: i64, members: Vec<(i64, String)> } //lista membri di un gruppo,
-    UserAddedToGroup { group_id: i64, group_name: String, message: String } //conferma aggiunta a un gruppo,
-    UserRemovedFromGroup { group_id: i64, group_name: String, message: String } //conferma rimozione da un gruppo (anche real-time a chi è stato rimosso) ,
-    GroupDeleted { group_id: i64, group_name: String, message: String } //conferma gruppo cancellato (anche real-time a tutti i membri connessi),
-    GroupLeft { group_id: i64, group_name: String, message: String } //conferma abbandono gruppo,
-    UserGroups { groups: Vec<UserGroupInfo> } //lista gruppi di un utente,
-    PendingInvites { invites: Vec<InviteInfo> } //lista inviti pendenti,
-    InviteRejected { group_id: i64, group_name: String, message: String } //conferma rifiuto invito,
-    AllUsers { users: Vec<(i64, String)> } //lista di tutti gli utenti,
-    GroupOwnerChanged { group_info: UserGroupInfo, message: String } //cambio proprietario a tutti i membri connessi,
-    Error { code: u16, error: String } //errore
+    RegisterResponse { user_id: i64, username: String },
+    LoginResponse { user_id: i64, username: String },
+    LogoutResponse { message: String },
+    NewMessage { message: OutgoingMessage },
+    MessageHistory { messages: Vec<OutgoingMessage> },
+    GroupCreated { group_id: i64 },
+    InviteSent { invited_user_id: i64, invited_username: String, group_name: String },
+    InviteReceived { owner_id: i64, owner_username: String, group_id: i64, group_name: String },
+    GroupMembers { group_id: i64, members: Vec<(i64, String)> },
+    UserAddedToGroup { group_id: i64, group_name: String, message: String },
+    UserRemovedFromGroup { group_id: i64, group_name: String, message: String },
+    GroupDeleted { group_id: i64, group_name: String, message: String },
+    GroupLeft { group_id: i64, group_name: String, message: String },
+    UserGroups { groups: Vec<UserGroupInfo> },
+    PendingInvites { invites: Vec<InviteInfo> },
+    InviteRejected { group_id: i64, group_name: String, message: String },
+    AllUsers { users: Vec<(i64, String)> },
+    GroupOwnerChanged { group_info: UserGroupInfo, message: String },
+    Error { code: u16, error: String },
 }
 ```
 
