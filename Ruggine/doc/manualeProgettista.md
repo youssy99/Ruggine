@@ -174,28 +174,28 @@ Il flusso di comunicazione avviene attraverso connessioni WebSocket persistenti 
 
 #### Pattern architetturali
 
-**Event-Driven Architecture**: Il sistema utilizza un'architettura basata su eventi per gestire le notifiche real-time. Ogni azione significativa (invio messaggio, invito gruppo, rimozione dal gruppo, cancellazione dal gruppo, cambio proprietario del gruppo) genera eventi che vengono propagati real-time a tutti gli utenti interessati.
+**Event-Driven architecture**: Il sistema utilizza un'architettura basata su eventi per gestire le notifiche real-time. Ogni azione significativa (invio messaggio, invito gruppo, rimozione dal gruppo, cancellazione dal gruppo, cambio proprietario del gruppo) genera eventi che vengono propagati real-time a tutti gli utenti interessati.
 
-**Separation of Concerns**: La logica di business è separata in moduli distinti:
+**Separation of concerns**: La logica di business è separata in moduli distinti:
 - **Presentation Layer**: React components per l'interfaccia utente
 - **Business Logic Layer**: Server Rust con gestione gruppi, messaggi e autenticazione
 - **Data Access Layer**: Database SQLite con SQLx
 
-**Asynchronous Processing**: Il server utilizza il framework asincrono Tokio per gestire migliaia di connessioni concorrenti senza bloccare l'esecuzione.
+**Asynchronous processing**: Il server utilizza il framework asincrono Tokio per gestire migliaia di connessioni concorrenti senza bloccare l'esecuzione.
 
 #### Sicurezza e Affidabilità
 
-**Memory Safety**: L'utilizzo di Rust garantisce la sicurezza della memoria, wvitando automaticamente problemi come dangling pointers e double free.
+**Memory safety**: L'utilizzo di Rust garantisce la sicurezza della memoria, wvitando automaticamente problemi come dangling pointers e double free.
 
-**Concurrency Safety**: Il sistema di ownership di Rust previene race conditions e data races nelle operazioni concorrenti.
+**Concurrency safety**: Il sistema di ownership di Rust previene race conditions e data races nelle operazioni concorrenti.
 
-**Authentication & Authorization**: Sistema di autenticazione sicuro con hash Argon2.
+**Authentication & authorization**: Sistema di autenticazione sicuro con hash Argon2.
 
-**Error Handling**: Gestione robusta degli errori con propagazione controllata e logging dettagliato.
+**Error handling**: Gestione robusta degli errori con propagazione controllata e logging dettagliato.
 
 ### 3.2 Server Rust
 
-Il server è implementato in Rust utilizzando il framework asincrono Tokio per la gestione concorrente delle connessioni. Il file principale `server.rs` implementa un loop generale in attesa di connessioni TCP che vengono successivamente elevate a connessioni WebSocket.
+Il server è implementato in Rust utilizzando il framework asincrono Tokio per la gestione concorrente delle connessioni. Il file principale `server.rs` implementa un loop generale in attesa di connessioni TCP che vengono successivamente aggiornate a connessioni WebSocket.
 
 #### Gestione notifiche real-time
 
@@ -203,7 +203,7 @@ Il server utilizza una **mappa thread-safe** (`Arc<Mutex<HashMap<i64, (UserInfo,
 
 #### Loop di accettazione connessioni
 
-Il server implementa loop asincroni con il primo che **accetta connessioni TCP** sulla porta 8080 **spawnando un task asincrono** per gestire la singola connessione, la quale **viene elevata a WebSocket** utilizzando tokio-tungstenite. Si ottengono in tal modo le due estremità del canale webSocket, affiancato da un ulteriore canale mpsc per ogni connessione. Questi due canali vengono usati in modo combinato in loop diversi. Il loop principale rimane in ascolto delle richieste del client tramite l'estremità di ricezione del WebSocket e da qui: manda la risposta al client che ha fatto la richiesta tramite l'estremità di trasmissione del WebSocket mentre le eventuali risposte real-time ai membri connessi le manda tramite l'estremità di trasmissione del canale mpsc. Queste ultime vengono ricevute in un loop a parte dall'estremità di ricezione del canale mpsc e mandate tramite l'estremità di trasmissione del webSocket al relativo client. Notare che questo meccanismo è possibile grazie al fatto che dopo l'autenticazione si salva nella **mappa thread-safe** (`Arc<Mutex<HashMap<i64, (UserInfo, Tx)>>>`) l'estremità di trasmissione del mpsc per ogni membro connesso.
+ Si ottengono Il server implementa loop asincroni con il primo che **accetta connessioni TCP** sulla porta 8080 **spawnando un task asincrono** per gestire la singola connessione, che viene aggiornata a **WebSocket** utilizzando tokio-tungstenite. Si ottengono in tal modo le due estremità del canale webSocket, affiancato da un ulteriore canale mpsc per ogni connessione. Questi due canali vengono usati in modo combinato in loop diversi. Il loop principale rimane in ascolto delle richieste del client tramite l'estremità di ricezione del WebSocket e da qui: manda la risposta al client che ha fatto la richiesta tramite l'estremità di trasmissione del WebSocket mentre le eventuali risposte real-time ai membri connessi le manda tramite l'estremità di trasmissione del canale mpsc. Queste ultime vengono ricevute in un loop a parte dall'estremità di ricezione del canale mpsc e mandate tramite l'estremità di trasmissione del webSocket al relativo client. Notare che questo meccanismo è possibile grazie al fatto che dopo l'autenticazione si salva nella **mappa thread-safe** (`Arc<Mutex<HashMap<i64, (UserInfo, Tx)>>>`) l'estremità di trasmissione del mpsc per ogni membro connesso.
 
 #### Gestione concorrenza
 
@@ -479,7 +479,7 @@ Tutti gli errori seguono il formato standard:
 
 #### Backend (Rust)
 - **tokio**: Framework asincrono per gestione concorrente
-- **tokio-tungstenite**: WebSocket server per comunicazione real-time
+- **tokio-tungstenite**: WebSocket per comunicazione real-time
 - **sqlx**: ORM per accesso database SQLite
 - **serde_json**: Serializzazione/deserializzazione JSON
 - **chrono**: Gestione timestamp e date

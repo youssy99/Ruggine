@@ -54,7 +54,7 @@ Ruggine/
 ├── ruggine-server/          # Server Rust
 ├── ruggine-client/          # Client Tauri + React
 │   ├── frontend/            # Frontend React
-│   └── src-tauri/           # Backend Tauri
+│   └── src-tauri/           # Tauri
 ├── ruggine-models/          # Modelli condivisi
 └── doc/                     # Documentazione
 ```
