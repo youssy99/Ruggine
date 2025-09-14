@@ -174,7 +174,7 @@ Il flusso di comunicazione avviene attraverso connessioni WebSocket persistenti 
 
 #### Pattern architetturali
 
-**Event-Driven architecture**: Il sistema utilizza un'architettura basata su eventi per gestire le notifiche real-time. Ogni azione significativa (invio messaggio, invito gruppo, rimozione dal gruppo, cancellazione dal gruppo, cambio proprietario del gruppo) genera eventi che vengono propagati real-time a tutti gli utenti interessati.
+**Event-driven architecture**: Il sistema utilizza un'architettura basata su eventi per gestire le notifiche real-time. Ogni azione significativa (invio messaggio, invito gruppo, rimozione dal gruppo, cancellazione dal gruppo, cambio proprietario del gruppo) genera eventi che vengono propagati real-time a tutti gli utenti interessati.
 
 **Separation of concerns**: La logica di business è separata in moduli distinti:
 - **Presentation Layer**: React components per l'interfaccia utente
@@ -183,15 +183,9 @@ Il flusso di comunicazione avviene attraverso connessioni WebSocket persistenti 
 
 **Asynchronous processing**: Il server utilizza il framework asincrono Tokio per gestire migliaia di connessioni concorrenti senza bloccare l'esecuzione.
 
-#### Sicurezza e Affidabilità
+#### Sicurezza e affidabilità
 
-**Memory safety**: L'utilizzo di Rust garantisce la sicurezza della memoria, wvitando automaticamente problemi come dangling pointers e double free.
-
-**Concurrency safety**: Il sistema di ownership di Rust previene race conditions e data races nelle operazioni concorrenti.
-
-**Authentication & authorization**: Sistema di autenticazione sicuro con hash Argon2.
-
-**Error handling**: Gestione robusta degli errori con propagazione controllata e logging dettagliato.
+**Memory safety**: l'utilizzo di Rust garantisce la sicurezza della memoria,evitando automaticamente problemi come dangling pointers e double free. **Concurrency safety**: il sistema di ownership di Rust previene race conditions e data races nelle operazioni concorrenti. **Authentication & authorization**: sistema di autenticazione sicuro con hash Argon2. **Error handling**: gestione robusta degli errori con propagazione controllata e logging dettagliato.
 
 ### 3.2 Server Rust
 
@@ -207,11 +201,11 @@ Il server utilizza una **mappa thread-safe** (`Arc<Mutex<HashMap<i64, (UserInfo,
 
 #### Gestione concorrenza
 
-**Tokio Runtime**: Il server utilizza un runtime asincrono multi-threaded che permette di gestire migliaia di connessioni simultanee.
+**Tokio tuntime**: Il server utilizza un runtime asincrono multi-threaded che permette di gestire migliaia di connessioni simultanee.
 
-**Task Spawning**: Ogni connessione WebSocket viene gestita da un task asincrono indipendente, permettendo elaborazione parallela.
+**Task spawning**: Ogni connessione WebSocket viene gestita da un task asincrono indipendente, permettendo elaborazione parallela.
 
-**Shared State**: La mappa delle connessioni è protetta da `Arc<Mutex<>>` per accesso thread-safe da parte di tutti i task.
+**Shared state**: La mappa delle connessioni è protetta da `Arc<Mutex<>>` per accesso thread-safe da parte di tutti i task.
 
 #### Moduli del server
 
@@ -225,11 +219,11 @@ Il server utilizza una **mappa thread-safe** (`Arc<Mutex<HashMap<i64, (UserInfo,
 
 #### Gestione messaggi
 
-**Message Routing**: Il server implementa un sistema di routing basato sul tipo di messaggio ricevuto, delegando l'elaborazione ai moduli specializzati.
+**Message routing**: Il server implementa un sistema di routing basato sul tipo di messaggio ricevuto, delegando l'elaborazione ai moduli specializzati.
 
-**Error Propagation**: Tutti gli errori vengono catturati e propagati al client con codici di stato HTTP appropriati.
+**Error propagation**: Tutti gli errori vengono catturati e propagati al client con codici di stato HTTP appropriati.
 
-**Transaction Management**: Le operazioni critiche utilizzano transazioni database per garantire consistenza dei dati.
+**Transaction management**: Le operazioni critiche utilizzano transazioni database per garantire consistenza dei dati.
 
 ### 3.3 Database SQLite
 
