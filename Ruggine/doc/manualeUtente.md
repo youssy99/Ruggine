@@ -45,7 +45,7 @@ cargo install tauri-cli
 ### 2.1 Clonazione del repository
 ```bash
 git clone https://github.com/PdS2425-C2/G10.git
-cd Ruggine
+cd G10/Ruggine
 ```
 
 ### 2.2 Struttura del progetto
